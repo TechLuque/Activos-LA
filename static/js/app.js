@@ -261,12 +261,15 @@ function closeSidebar(){
 }
 
 function nav(page){
+  const target=$('page-'+page);
+  if(!target)return; // página desconocida (ej. valor corrupto en localStorage) — no hacer nada
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  $('page-'+page).classList.add('active');
+  target.classList.add('active');
   $('pgTitle').textContent=PAGE_TITLES[page]||page;
   document.querySelectorAll('.nav-btn').forEach(b=>{if(b.getAttribute('onclick')?.includes(`'${page}'`))b.classList.add('active')});
   closeSidebar();
+  try{localStorage.setItem('activePage',page);}catch{}
   const _safe=(fn,name)=>{try{fn();}catch(e){console.error('[nav:'+name+']',e);}};
   if(page==='equipos')_safe(renderEq,'equipos');
   if(page==='mantenimientos'){_safe(updateMantEquiposSelect,'updateMantSel');_safe(renderMant,'mant');}
@@ -327,9 +330,14 @@ async function init(){
     if(modulos.length===1&&modulos[0]==='entregalibro')_renombrarEntregaLibro();
   }
   renderDashboard();
-  const activePage=document.querySelector('.page.active')?.id?.replace('page-','');
-  if(modulos&&modulos.length)nav(modulos[0]);
-  else if(activePage&&activePage!=='dashboard') nav(activePage);
+  // Recordar la última pestaña visitada para que F5 / recargar no regrese siempre a Inicio.
+  let storedPage=null;
+  try{storedPage=localStorage.getItem('activePage');}catch{}
+  if(modulos&&modulos.length){
+    nav(storedPage&&modulos.includes(storedPage)?storedPage:modulos[0]);
+  }else if(storedPage&&storedPage!=='dashboard'){
+    nav(storedPage);
+  }
   const eqMatch=window.location.pathname.match(/\/equipo\/(\d+)/);
   if(eqMatch){
     const targetId=parseInt(eqMatch[1]);
@@ -2490,6 +2498,7 @@ function renderUsr(){
       <td data-label="Teléfono" class="mono">${u.telefono||'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(u.estado)}">${bsLabel(u.estado)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
+        <button class="btn btn-ghost btn-icon btn-sm" title="Historial de equipos" onclick="showHistorialEquiposUsuario(${u.id})">📜</button>
         <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editUsr(${u.id})">✏️</button>
         <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delUsr(${u.id})">🗑️</button>
       </div></td>
@@ -5247,6 +5256,7 @@ function renderAsignaciones(){
         ${tieneEntrada?`<button class="btn btn-info btn-sm" onclick="viewSignature(${a.id}, 'entrada')">👁️ Ver Firma</button>`:''}
         ${tieneEntrada&&!tieneSalida?`<button class="btn btn-teal btn-sm" onclick="generateSignLink(${a.id}, 'salida')">Devolver</button>`:''}
         ${tieneSalida?`<button class="btn btn-secondary btn-sm" onclick="viewSignature(${a.id}, 'salida')">👁️ Ver Salida</button>`:''}
+        ${tieneEntrada?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})">📄 PDF</button>`:''}
         ${a.estado!=='desasignada'?`<button class="btn btn-danger btn-sm" onclick="deleteAsignacion(${a.id})" style="background:var(--error);color:white">Eliminar</button>`:''}
       </td>
 
@@ -5258,6 +5268,67 @@ function renderAsignaciones(){
   
   // Actualizar contador
   $('asigCount').textContent=`${filtered.length} de ${ASIGNACIONES.length} asignación(es)`;
+}
+
+function showHistorialEquiposUsuario(usuarioId){
+  const usr=USR.find(u=>u.id===usuarioId);
+  if(!usr){toast('Responsable no encontrado','err');return;}
+  $('histEquiposUsuarioSub').textContent=`Equipos que ha tenido asignados ${usr.nombre}`;
+
+  const asigs=ASIGNACIONES.filter(a=>a.usuario_id===usuarioId)
+    .sort((a,b)=>new Date(b.fecha_asignacion||0)-new Date(a.fecha_asignacion||0));
+
+  if(!asigs.length){
+    $('histEquiposUsuarioContent').innerHTML='<div class="empty"><div class="empty-icon">📦</div><h3>Sin equipos asignados</h3><p>Este responsable no tiene equipos en su historial.</p></div>';
+    open('ovHistorialEquiposUsuario');
+    return;
+  }
+
+  const ESTADO_INFO={
+    abierta:{label:'🟢 En uso',color:'var(--green)'},
+    cerrada:{label:'⚪ Devuelto',color:'var(--text3)'},
+    desasignada:{label:'⚫ Desasignado',color:'var(--text3)'}
+  };
+
+  $('histEquiposUsuarioContent').innerHTML=asigs.map(a=>{
+    const eq=a.equipo||{};
+    const info=ESTADO_INFO[a.estado]||{label:a.estado||'—',color:'var(--text3)'};
+    const fechaInicio=a.fecha_asignacion?fmtDate(a.fecha_asignacion):'—';
+    const fechaFin=a.fecha_firma_desasignacion||a.fecha_firma_salida;
+    return `<div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px">
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:13px">${eq.nombre||'Equipo desconocido'}</div>
+        <div style="font-size:11px;color:var(--text3)">${eq.tipo_nombre||eq.tipo||'—'} ${eq.serial?'· Serial: '+eq.serial:''}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px">Desde ${fechaInicio}${fechaFin?' · hasta '+fmtDate(fechaFin):''}</div>
+      </div>
+      <span style="font-size:12px;font-weight:600;color:${info.color};white-space:nowrap">${info.label}</span>
+      ${a.firma_entrada_url?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})">📄</button>`:''}
+    </div>`;
+  }).join('');
+  open('ovHistorialEquiposUsuario');
+}
+
+async function exportarAsignacionPDF(asigId){
+  try{
+    const r=await fetch(`/api/asignaciones-equipos/${asigId}/exportar-pdf`,{credentials:'include'});
+    if(!r.ok){
+      const msg=await r.json().catch(()=>({}));
+      toast(msg.error||'No se pudo generar el PDF','err');
+      return;
+    }
+    const blob=await r.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=`asignacion_${asigId}_${TODAY}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('PDF generado','ok');
+  }catch(e){
+    toast('Error al generar el PDF: '+e.message,'err');
+  }
 }
 
 function viewSignature(asigId, tipo){

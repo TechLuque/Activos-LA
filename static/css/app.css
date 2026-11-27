@@ -596,18 +596,23 @@ input[type="file"]::file-selector-button{
   .form-grid{grid-template-columns:1fr}
   .form-grid.c1{grid-template-columns:1fr}
   .form-grid .fg.s2{grid-column:span 1}
+  /* 16px evita que iOS Safari haga zoom automático al enfocar un input */
+  input,select,textarea{font-size:16px}
   table{font-size:12px}
   th,td{padding:10px 12px}
   .pg-header{flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:16px}
   .pg-header>button{width:100%;padding:10px 16px}
   .filter-row{grid-template-columns:1fr 1fr}
   .filters-actions{justify-content:flex-start}
-  .btn{padding:8px 14px;font-size:12px}
-  .btn-icon{padding:6px}
-  .act-cell{flex-wrap:wrap;gap:4px}
-  .act-cell .btn{flex:0 1 auto;padding:5px 8px;font-size:11px;white-space:nowrap}
+  /* Botones y toggles con al menos ~40px de alto — objetivo táctil cómodo con el dedo */
+  .btn{padding:10px 14px;font-size:13px;min-height:40px}
+  .btn-sm{min-height:34px;padding:8px 12px}
+  .btn-icon{padding:9px;min-width:40px;min-height:40px}
+  .act-cell{flex-wrap:wrap;gap:6px}
+  .act-cell .btn{flex:0 1 auto;padding:7px 10px;font-size:12px;white-space:nowrap;min-height:36px}
   .pg-heading h2{font-size:20px}
   .pg-heading p{font-size:12px}
+  .nav-btn{min-height:44px}
 }
 
 /* ═══════════════ SCANNER VIDEO ════════════ */
@@ -721,7 +726,8 @@ input[type="file"]::file-selector-button{
   .m-close{width:24px;height:24px;font-size:14px}
   .form-grid{gap:10px}
   label{font-size:11px}
-  input,select,textarea{font-size:12px;padding:8px 10px}
+  /* 16px evita que iOS Safari haga zoom automático al enfocar un input */
+  input,select,textarea{font-size:16px;padding:10px 12px}
   .form-actions{flex-direction:column-reverse;gap:8px}
   .form-actions .btn{width:100%}
   .card{margin-bottom:12px}
@@ -750,8 +756,8 @@ input[type="file"]::file-selector-button{
   /* Acciones alineadas izquierda */
   td[data-label="Acciones"]{padding-left:10px;text-align:left}
   td[data-label="Acciones"]::before{display:none}
-  .act-cell{flex-direction:row;flex-wrap:wrap;gap:4px;justify-content:flex-start}
-  .act-cell .btn{width:auto;padding:4px 8px;font-size:11px}
+  .act-cell{flex-direction:row;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+  .act-cell .btn{width:auto;padding:8px 10px;font-size:12px;min-height:36px;min-width:36px}
   .pg-header{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:12px}
   .pg-heading h2{font-size:18px}
   .pg-heading p{font-size:11px}

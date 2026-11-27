@@ -427,6 +427,99 @@ def _prestamo_masivo_pdf_bytes(masivo: dict, usuario: dict, equipos: list) -> by
     return salida.getvalue()
 
 
+_ESTADO_ASIGNACION_LABELS = {'abierta': 'En uso', 'cerrada': 'Devuelto', 'desasignada': 'Desasignado'}
+
+
+def _asignacion_pdf_bytes(asig: dict, usuario: dict, equipo: dict) -> bytes:
+    """Construye el comprobante en PDF de una asignación de equipo: respaldo de que
+    el responsable firmó la entrega (y, si aplica, la devolución/desasignación).
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+
+    estilos = getSampleStyleSheet()
+    st_normal = ParagraphStyle('normal', parent=estilos['Normal'], fontSize=9, leading=12)
+    st_label = ParagraphStyle('label', parent=st_normal, fontName='Helvetica-Bold',
+                              textColor=colors.HexColor('#444444'))
+
+    salida = BytesIO()
+    doc = SimpleDocTemplate(
+        salida, pagesize=letter,
+        leftMargin=15 * mm, rightMargin=15 * mm, topMargin=15 * mm, bottomMargin=15 * mm,
+        title=f'Asignación #{asig.get("id")}', author='ActivosLA'
+    )
+
+    generado = datetime.now().strftime('%d/%m/%Y %H:%M')
+    elementos = [
+        Paragraph('Comprobante de asignación de equipo', ParagraphStyle(
+            'titulo', parent=estilos['Title'], fontSize=16, spaceAfter=2)),
+        Paragraph(f'Asignación #{asig.get("id")} · Generado el {generado}', ParagraphStyle(
+            'sub', parent=estilos['Normal'], fontSize=8, textColor=colors.HexColor('#666666'))),
+        Spacer(1, 6 * mm),
+    ]
+
+    datos = [
+        ('Responsable', usuario.get('nombre') or '—'),
+        ('Departamento', usuario.get('departamento') or '—'),
+        ('Equipo', equipo.get('nombre') or '—'),
+        ('Tipo', equipo.get('tipo_nombre') or '—'),
+        ('Marca', equipo.get('marca') or '—'),
+        ('Serial', equipo.get('serial') or '—'),
+        ('Fecha de asignación', fmtDate_py(asig.get('fecha_asignacion'))),
+        ('Estado', _ESTADO_ASIGNACION_LABELS.get(asig.get('estado'), asig.get('estado') or '—')),
+    ]
+    filas_datos = [[Paragraph(f'{etq}:', st_label), Paragraph(str(val), st_normal)] for etq, val in datos]
+    tabla_datos = Table(filas_datos, colWidths=[45 * mm, None])
+    tabla_datos.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    elementos.append(tabla_datos)
+    elementos.append(Spacer(1, 8 * mm))
+
+    def _bloque_firma(titulo, firma_url, fecha):
+        elementos.append(Paragraph(titulo, ParagraphStyle(
+            'seccion', parent=estilos['Heading3'], fontSize=11, spaceAfter=4)))
+        firma_bytes = supabase_storage_download(firma_url) if firma_url else None
+        if firma_bytes:
+            try:
+                elementos.append(Image(BytesIO(firma_bytes), width=70 * mm, height=35 * mm, kind='proportional'))
+            except Exception:
+                firma_bytes = None
+        if not firma_bytes:
+            elementos.append(Spacer(1, 20 * mm))
+            elementos.append(Table([['']], colWidths=[70 * mm], rowHeights=[0.3 * mm],
+                                    style=TableStyle([('LINEABOVE', (0, 0), (-1, 0), 0.75, colors.black)])))
+            elementos.append(Paragraph('Firma pendiente', ParagraphStyle(
+                'pend', parent=st_normal, fontSize=8, textColor=colors.HexColor('#888888'), spaceBefore=2)))
+        elif fecha:
+            elementos.append(Paragraph(f'Firmado el {fmtDate_py(fecha)}', ParagraphStyle(
+                'firmado', parent=st_normal, fontSize=8, textColor=colors.HexColor('#666666'), spaceBefore=4)))
+        elementos.append(Spacer(1, 8 * mm))
+
+    _bloque_firma('Firma de entrada (recibido por el responsable)',
+                  asig.get('firma_entrada_url'), asig.get('fecha_firma_entrada'))
+
+    if asig.get('firma_desasignacion_url'):
+        _bloque_firma('Firma de desasignación', asig.get('firma_desasignacion_url'), asig.get('fecha_firma_desasignacion'))
+    elif asig.get('firma_salida_url'):
+        _bloque_firma('Firma de devolución', asig.get('firma_salida_url'), asig.get('fecha_firma_salida'))
+
+    def _pie(canvas, documento):
+        canvas.saveState()
+        canvas.setFont('Helvetica', 7)
+        canvas.setFillColor(colors.HexColor('#888888'))
+        canvas.drawRightString(documento.pagesize[0] - 15 * mm, 8 * mm, f'Página {canvas.getPageNumber()}')
+        canvas.restoreState()
+
+    doc.build(elementos, onFirstPage=_pie, onLaterPages=_pie)
+    return salida.getvalue()
+
+
 def fmtDate_py(valor) -> str:
     """Formatea una fecha ISO (con o sin hora) a dd/mm/aaaa para el PDF."""
     if not valor:
@@ -3570,6 +3663,29 @@ def get_asignacion_equipo(id):
         if asig is None:
             return jsonify({'error': 'Asignación no encontrada'}), 404
         return jsonify(asig), 200
+    except Exception as e:
+        return _server_error(e)
+
+@app.route('/api/asignaciones-equipos/<int:id>/exportar-pdf', methods=['GET'])
+@require_api_login
+def exportar_asignacion_pdf(id):
+    """Comprobante en PDF de una asignación: respaldo de que el responsable firmó
+    la entrega (y la devolución/desasignación, si ya ocurrió). Relee todo de la
+    base para que el documento siempre refleje el estado real."""
+    try:
+        asig = repo.get_asignacion_raw(id)
+        if asig is None:
+            return jsonify({'error': 'Asignación no encontrada'}), 404
+        usuario = repo.get_usuario_sin_password(asig.get('usuario_id')) or {}
+        equipo = repo.get_equipo(asig.get('equipo_id')) or {}
+        equipo['tipo_nombre'] = get_tipos_map().get(equipo.get('tipo_id'), equipo.get('tipo', 'Sin tipo'))
+
+        pdf = _asignacion_pdf_bytes(asig, usuario, equipo)
+        nombre = f"asignacion_{id}_{date.today().isoformat()}.pdf"
+        return app.response_class(pdf, mimetype='application/pdf', headers={
+            'Content-Disposition': f'attachment; filename="{nombre}"',
+            'Content-Length': str(len(pdf)),
+        })
     except Exception as e:
         return _server_error(e)
 
