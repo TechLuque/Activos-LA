@@ -475,25 +475,77 @@ def require_api_login(f):
         return f(*args, **kwargs)
     return decorated_function
 
-# Rutas de API permitidas por área de acceso restringida. Todo lo demás bajo
-# /api/ queda bloqueado por defecto (allowlist, no blocklist), para que rutas
-# nuevas no queden abiertas por accidente. Áreas que no aparecen aquí (ej.
-# 'admin') no tienen restricción.
-AREA_RUTAS_PERMITIDAS = {
-    'finanzas': ('/api/user', '/api/init', '/api/init/secondary', '/api/usuarios', '/api/tipos_documento'),
-    'entregalibro': ('/api/user', '/api/init', '/api/init/secondary', '/api/entregas-libro'),
+# Catálogo de módulos del sistema: nombre visible + prefijos de ruta /api/ que
+# controla. Es la base para armar el allowlist de cada área de acceso
+# restringida (tabla `permisos_modulo`, configurable desde Roles → admin).
+# Rutas que no quedan bajo ningún módulo (ej. /api/user, /api/init) siempre
+# están permitidas para cualquier usuario autenticado — ver BASE_RUTAS_SIEMPRE.
+MODULOS = {
+    'dashboard':     {'label': 'Inicio',           'rutas': ()},
+    'reportes':      {'label': 'Reportes',         'rutas': ('/api/estadisticas',)},
+    'calendario':    {'label': 'Calendario',       'rutas': ('/api/calendario',)},
+    'documentos':    {'label': 'Documentos',       'rutas': ('/api/tipos_documento',)},
+    'equipos':       {'label': 'Equipos',          'rutas': ('/api/equipos', '/api/hoja_vida', '/api/adjuntos')},
+    'mantenimientos':{'label': 'Mantenimientos',   'rutas': ('/api/mantenimientos',)},
+    'licencias':     {'label': 'Licencias',        'rutas': ('/api/licencias', '/api/equipos-licencias')},
+    'aplicativos':   {'label': 'Aplicativos',      'rutas': ('/api/aplicativos', '/api/pagos-aplicativos')},
+    'celulares':     {'label': 'Celulares',        'rutas': ('/api/celulares',)},
+    'simcards':      {'label': 'SIM Cards',        'rutas': ('/api/simcards', '/api/bloqueos')},
+    'asignaciones':  {'label': 'Asignaciones',     'rutas': ('/api/asignaciones-equipos',)},
+    'prestamos':     {'label': 'Préstamos',        'rutas': ('/api/prestamos',)},
+    'usuarios':      {'label': 'Responsables',     'rutas': ('/api/usuarios',)},
+    'entregalibro':  {'label': 'Entrega Libro',    'rutas': ('/api/entregas-libro',)},
+    'admin-tipos':   {'label': 'Tipos de Equipos', 'rutas': ('/api/tipos-equipos',)},
+    'admin-roles':   {'label': 'Roles',            'rutas': ('/api/roles', '/api/permisos')},
+    'etiquetas':     {'label': 'Etiquetas',        'rutas': ()},
 }
+
+# Rutas que cualquier usuario autenticado puede usar, sin importar sus permisos
+# de módulo (necesarias para que la app cargue y pueda autogestionar su sesión).
+BASE_RUTAS_SIEMPRE = ('/api/user', '/api/init', '/api/init/secondary', '/api/health')
+
+
+def _modulos_permitidos_area(area):
+    """None = sin restricción (admin o área sin fila en permisos_modulo).
+    Si no es None, devuelve el set de módulos (keys de MODULOS) permitidos."""
+    if not area or area == 'admin':
+        return None
+    filas = [f for f in repo.get_all_permisos_modulo() if f.get('area_acceso') == area]
+    if not filas:
+        return None
+    return {f['modulo'] for f in filas}
+
+
+def _rutas_permitidas_area(area):
+    modulos = _modulos_permitidos_area(area)
+    rutas = BASE_RUTAS_SIEMPRE
+    for m in modulos:
+        rutas += MODULOS.get(m, {}).get('rutas', ())
+    return rutas
+
 
 def _area_puede_acceder(area, path, method):
     if area == 'finanzas' and path == '/api/prestamos/masivos' and method == 'GET':
         return True
-    return path.startswith(AREA_RUTAS_PERMITIDAS[area])
+    return path.startswith(_rutas_permitidas_area(area))
+
+
+def require_admin(f):
+    """Decorador para proteger rutas que solo el área 'admin' puede usar."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if session.get('area_acceso', 'admin') != 'admin':
+            return jsonify({'error': 'Solo un administrador puede hacer esto'}), 403
+        return f(*args, **kwargs)
+    return decorated_function
+
 
 @app.before_request
 def restringir_area_acceso():
-    """Áreas restringidas (ej. 'finanzas', 'entregalibro') solo pueden usar su allowlist de rutas."""
+    """Áreas restringidas (todo lo que no sea 'admin' y tenga permisos configurados)
+    solo pueden usar el allowlist de rutas de sus módulos permitidos."""
     area = session.get('area_acceso')
-    if area in AREA_RUTAS_PERMITIDAS and request.path.startswith('/api/'):
+    if request.path.startswith('/api/') and _modulos_permitidos_area(area) is not None:
         if not _area_puede_acceder(area, request.path, request.method):
             return jsonify({'error': 'No autorizado para esta sección'}), 403
 
@@ -541,10 +593,11 @@ def api_login():
                 'id': user.get('id'),
                 'nombre': user.get('nombre'),
                 'email': user.get('email'),
-                'area_acceso': session['area_acceso']
+                'area_acceso': session['area_acceso'],
+                'modulos_permitidos': _modulos_permitidos_lista(session['area_acceso'])
             }
         }), 200
-        
+
     except Exception as e:
         return _server_error(e)
 
@@ -554,15 +607,24 @@ def logout():
     session.clear()
     return redirect(url_for('login_page'))
 
+
+def _modulos_permitidos_lista(area):
+    """None = sin restricción (admin ve todo). Si no, lista ordenada de módulos permitidos."""
+    modulos = _modulos_permitidos_area(area)
+    return sorted(modulos) if modulos is not None else None
+
+
 @app.route('/api/user', methods=['GET'])
 @require_api_login
 def get_current_user():
     """Obtener información del usuario actual desde la sesión"""
+    area = session.get('area_acceso', 'admin')
     return jsonify({
         'id': session.get('user_id'),
         'nombre': session.get('username'),
         'email': session.get('email'),
-        'area_acceso': session.get('area_acceso', 'admin')
+        'area_acceso': area,
+        'modulos_permitidos': _modulos_permitidos_lista(area)
     }), 200
 
 @app.route('/api/user/password', methods=['POST'])
@@ -607,33 +669,49 @@ def equipo_page(id):
     """Deep-link a un equipo específico — JS navega automáticamente al cargarse."""
     return render_template('index.html', css_v=_CSS_V, js_v=_JS_V)
 
+# Qué módulo habilita cada clave de /api/init y /api/init/secondary — se usa
+# para filtrar qué se consulta según los permisos del área del usuario.
+_INIT_TASK_MODULO = {'equipos': 'equipos', 'usuarios': 'usuarios', 'prestamos': 'prestamos'}
+# 'tipos' (tipos de equipo) es referencia usada por los dropdowns de equipos,
+# además de administrarse en el módulo 'admin-tipos': se trae si cualquiera de los dos está permitido.
+_TIPOS_MODULOS = ('equipos', 'admin-tipos')
+_SECONDARY_TASK_MODULO = {
+    'mantenimientos': 'mantenimientos', 'licencias': 'licencias', 'aplicativos': 'aplicativos',
+    'celulares': 'celulares', 'simcards': 'simcards', 'asignaciones': 'asignaciones', 'masivos': 'prestamos',
+}
+
+
 @app.route('/api/init', methods=['GET'])
 @require_api_login
 def get_init_data():
-    """Datos core: equipos, usuarios, préstamos, tipos, roles (5 queries, 2 olas de 3)."""
+    """Datos core: equipos, usuarios, préstamos, tipos, roles (5 queries, 2 olas de 3).
+
+    Para un área restringida solo se consultan los datos de los módulos permitidos;
+    el resto vuelve como lista vacía. `roles` (cargos) siempre se trae: es
+    referencia liviana usada por varias pantallas (dropdowns, reportes).
+    """
     try:
-        if session.get('area_acceso') == 'finanzas':
-            # Finanzas solo ve Documentos/Responsables: no traer inventario ni préstamos.
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                f_usuarios = executor.submit(repo.get_all_usuarios)
-                f_roles = executor.submit(repo.get_all_roles)
-                return jsonify({
-                    'equipos': [], 'prestamos': [], 'tipos': [],
-                    'usuarios': f_usuarios.result(), 'roles': f_roles.result()
-                })
-        if session.get('area_acceso') == 'entregalibro':
-            # Objetos perdidos solo ve su propio módulo: no necesita nada de esto.
-            return jsonify({'equipos': [], 'prestamos': [], 'tipos': [], 'usuarios': [], 'roles': []})
-        tasks = {
+        modulos = _modulos_permitidos_area(session.get('area_acceso'))
+        all_tasks = {
             'equipos':   repo.get_all_equipos,
             'usuarios':  repo.get_all_usuarios,
             'prestamos': repo.get_all_prestamos,
             'tipos':     repo.get_all_tipos_equipos,
-            'roles':     repo.get_all_roles,
         }
-        with ThreadPoolExecutor(max_workers=5) as executor:
+        def _permitido(k):
+            if modulos is None:
+                return True
+            if k == 'tipos':
+                return any(m in modulos for m in _TIPOS_MODULOS)
+            return _INIT_TASK_MODULO[k] in modulos
+        tasks = {k: fn for k, fn in all_tasks.items() if _permitido(k)}
+        with ThreadPoolExecutor(max_workers=len(tasks) + 1) as executor:
             futures = {k: executor.submit(fn) for k, fn in tasks.items()}
-            return jsonify({k: f.result() for k, f in futures.items()})
+            futures['roles'] = executor.submit(repo.get_all_roles)
+            data = {k: f.result() for k, f in futures.items()}
+        for k in all_tasks:
+            data.setdefault(k, [])
+        return jsonify(data)
     except Exception as e:
         return _server_error(e)
 
@@ -645,14 +723,11 @@ def get_secondary_data():
 
     Incluye `masivos` para que el arranque no necesite una cuarta petición: en
     serverless cada petición concurrente puede caer en una instancia fría distinta.
+    Igual que en /api/init, un área restringida solo consulta sus módulos permitidos.
     """
     try:
-        if session.get('area_acceso') in ('finanzas', 'entregalibro'):
-            return jsonify({
-                'mantenimientos': [], 'licencias': [], 'aplicativos': [],
-                'celulares': [], 'simcards': [], 'asignaciones': [], 'masivos': []
-            })
-        tasks = {
+        modulos = _modulos_permitidos_area(session.get('area_acceso'))
+        all_tasks = {
             'mantenimientos': repo.get_all_mantenimientos,
             'licencias':      repo.get_all_licencias,
             'aplicativos':    repo.get_all_aplicativos,
@@ -661,9 +736,15 @@ def get_secondary_data():
             'asignaciones':   repo.get_all_asignaciones,
             'masivos':        repo.get_all_prestamos_masivos,
         }
+        tasks = {k: fn for k, fn in all_tasks.items() if modulos is None or _SECONDARY_TASK_MODULO[k] in modulos}
+        if not tasks:
+            return jsonify({k: [] for k in all_tasks})
         with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
             futures = {k: executor.submit(fn) for k, fn in tasks.items()}
-            return jsonify({k: f.result() for k, f in futures.items()})
+            data = {k: f.result() for k, f in futures.items()}
+        for k in all_tasks:
+            data.setdefault(k, [])
+        return jsonify(data)
     except Exception as e:
         return _server_error(e)
 
@@ -719,6 +800,12 @@ def create_usuario():
         if not departamento or departamento not in DEPARTAMENTOS_VALIDOS:
             return jsonify({'error': f'Departamento inválido. Deben ser: {", ".join(DEPARTAMENTOS_VALIDOS)}'}), 400
 
+        if 'area_acceso' in d and session.get('area_acceso', 'admin') != 'admin':
+            return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
+        area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
+        if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
+            return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
+
         usuario_data = {
             'nombre': d['nombre'],
             'email': d['email'],
@@ -727,7 +814,8 @@ def create_usuario():
             'departamento': departamento,
             'telefono': d.get('telefono', ''),
             'estado': d.get('estado', 'activo'),
-            'rol_id': rol_id
+            'rol_id': rol_id,
+            'area_acceso': area_acceso
         }
 
         result = repo.create_usuario(usuario_data)
@@ -768,6 +856,14 @@ def update_usuario(id):
                        ('nombre', 'email', 'departamento', 'telefono', 'estado') if campo in d}
         if 'notification_email' in d:
             update_data['notification_email'] = d.get('notification_email') or None
+
+        if 'area_acceso' in d:
+            if session.get('area_acceso', 'admin') != 'admin':
+                return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
+            area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
+            if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
+                return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
+            update_data['area_acceso'] = area_acceso
 
         if d.get('password', '').strip():
             password = d.get('password', '').strip()
@@ -1299,6 +1395,59 @@ def delete_rol(id):
         if not repo.get_rol(id):
             return jsonify({'error': 'Rol no encontrado'}), 404
         return _respuesta_borrado(repo.delete_rol(id), 'el cargo')
+    except Exception as e:
+        return _server_error(e)
+
+# ========== ÁREAS DE ACCESO Y PERMISOS ==========
+# "Área de acceso" = qué puede ver/usar un usuario que no sea administrador.
+# El admin ('area_acceso'='admin') nunca pasa por esto: siempre ve y modifica todo.
+
+def _areas_acceso_existentes() -> list:
+    return sorted({f['area_acceso'] for f in repo.get_all_permisos_modulo()})
+
+@app.route('/api/permisos', methods=['GET'])
+@require_api_login
+def get_permisos():
+    """Catálogo de módulos + matriz de permisos por área, para la pantalla de administración."""
+    try:
+        filas = repo.get_all_permisos_modulo()
+        areas = {}
+        for f in filas:
+            areas.setdefault(f['area_acceso'], []).append(f['modulo'])
+        return jsonify({
+            'modulos': [{'key': k, 'label': v['label']} for k, v in MODULOS.items()],
+            'areas': areas
+        })
+    except Exception as e:
+        return _server_error(e)
+
+@app.route('/api/permisos/<area>', methods=['PUT'])
+@require_api_login
+@require_admin
+def set_permisos_area(area):
+    """Reemplaza los módulos permitidos de un área (la crea si no existía)."""
+    try:
+        area = area.strip().lower()
+        if not area or area == 'admin':
+            return jsonify({'error': "El área 'admin' no se puede restringir"}), 400
+        d = request.json or {}
+        modulos = [m for m in d.get('modulos', []) if m in MODULOS]
+        repo.set_permisos_area(area, modulos)
+        return jsonify({'ok': True, 'area_acceso': area, 'modulos': modulos})
+    except Exception as e:
+        return _server_error(e)
+
+@app.route('/api/permisos/<area>', methods=['DELETE'])
+@require_api_login
+@require_admin
+def delete_permisos_area(area):
+    """Elimina un área de acceso por completo (deja de existir como opción asignable)."""
+    try:
+        area = area.strip().lower()
+        if any(u.get('area_acceso') == area for u in repo.get_all_usuarios()):
+            return jsonify({'error': 'Hay usuarios asignados a esta área: reasígnalos antes de eliminarla'}), 409
+        repo.delete_area_permisos(area)
+        return jsonify({'ok': True})
     except Exception as e:
         return _server_error(e)
 
@@ -2205,6 +2354,16 @@ def save_masivo_signature(id):
         firma_content = firma_file.read()
         if not firma_content:
             return jsonify({'error': 'Signature is empty'}), 400
+        if tipo_firma == 'devolucion':
+            # No confiar solo en la validación del navegador: cada equipo prestado
+            # debe venir marcado como escaneado/confirmado antes de aceptar la devolución.
+            try:
+                confirmados = set(json.loads(request.form.get('equipos_confirmados') or '[]'))
+            except (ValueError, TypeError):
+                confirmados = set()
+            prestados = {it['equipo_id'] for it in repo.get_prestamo_masivo_items(id) if it.get('equipo_id')}
+            if prestados and prestados - confirmados:
+                return jsonify({'error': f'Faltan {len(prestados - confirmados)} equipo(s) por escanear para confirmar la devolución'}), 400
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         if tipo_firma == 'devolucion':
             firma_path = f"masivo_{id}/firma_dev_{timestamp}.jpg"

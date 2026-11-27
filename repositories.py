@@ -102,7 +102,7 @@ def delete_equipo(equipo_id: int):
 # ── Usuarios ──────────────────────────────────────────────────────────────────
 
 # Columnas de `usuarios` que pueden salir al cliente (nunca `password`).
-USUARIO_CAMPOS_PUBLICOS = 'id,nombre,email,notification_email,departamento,telefono,estado,rol_id'
+USUARIO_CAMPOS_PUBLICOS = 'id,nombre,email,notification_email,departamento,telefono,estado,rol_id,area_acceso'
 
 
 def get_all_usuarios() -> list:
@@ -424,6 +424,36 @@ def get_all_roles() -> list:
 def get_rol(rol_id: int) -> dict | None:
     result = supabase_request('GET', 'roles_empresa', f'?id=eq.{rol_id}')
     return result[0] if isinstance(result, list) and result else None
+
+
+# ── Permisos por área de acceso ───────────────────────────────────────────────
+
+def get_all_permisos_modulo() -> list:
+    """Filas (area_acceso, modulo) que reemplazan el allowlist hardcodeado por área."""
+    from db import cache_get, cache_set
+    cached = cache_get('permisos_modulo')
+    if cached is not None:
+        return cached
+    result = supabase_request('GET', 'permisos_modulo', '?order=area_acceso.asc')
+    data = result if isinstance(result, list) else []
+    cache_set('permisos_modulo', data)
+    return data
+
+
+def set_permisos_area(area_acceso: str, modulos: list) -> None:
+    """Reemplaza por completo los módulos permitidos de un área."""
+    from db import cache_invalidate
+    supabase_request('DELETE', 'permisos_modulo', f'?area_acceso=eq.{area_acceso}')
+    if modulos:
+        supabase_request('POST', 'permisos_modulo', '',
+                          [{'area_acceso': area_acceso, 'modulo': m} for m in modulos])
+    cache_invalidate('permisos_modulo')
+
+
+def delete_area_permisos(area_acceso: str) -> None:
+    from db import cache_invalidate
+    supabase_request('DELETE', 'permisos_modulo', f'?area_acceso=eq.{area_acceso}')
+    cache_invalidate('permisos_modulo')
 
 
 # ── Asignaciones de equipos ───────────────────────────────────────────────────

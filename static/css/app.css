@@ -479,6 +479,9 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{opacity:1}
 .mic-label{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text3);margin-bottom:4px}
 .mic-val{font-size:13px;font-weight:700;color:var(--text)}
 
+/* ═══════════════ PERMISOS (áreas de acceso) ════════════════ */
+.permiso-check{width:18px;height:18px;accent-color:var(--blue);cursor:pointer}
+
 /* ═══════════════ EMPTY ════════════════ */
 .empty{text-align:center;padding:48px 20px;color:var(--text3)}
 .empty-icon{font-size:44px;margin-bottom:12px;opacity:.5}

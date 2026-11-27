@@ -6,6 +6,7 @@
     <title>Firma de Préstamo — ActivosLA</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -412,6 +413,72 @@
             .info-grid { grid-template-columns: 1fr; }
             .signature-container { height: 150px; }
         }
+        .devol-progress {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .devol-progress-track {
+            flex: 1;
+            height: 8px;
+            border-radius: 999px;
+            background: var(--surface3);
+            overflow: hidden;
+        }
+        .devol-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--green);
+            transition: width 0.25s ease;
+        }
+        .devol-progress-count {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text2);
+            white-space: nowrap;
+        }
+        .devol-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .devol-item {
+            display: grid;
+            grid-template-columns: 32px 1fr;
+            align-items: center;
+            gap: 12px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: 12px 14px;
+            border-radius: 12px;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .devol-item.is-done {
+            border-color: rgba(16, 185, 129, 0.35);
+            background: var(--green-soft-bg);
+        }
+        .devol-check {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: var(--surface3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .devol-check svg { width: 16px; height: 16px; stroke: var(--text3); }
+        .devol-item.is-done .devol-check { background: var(--green-soft-bg); }
+        .devol-item.is-done .devol-check svg { stroke: var(--green-soft-text); }
+        .devol-name { font-size: 13px; font-weight: 600; color: var(--text); }
+        .devol-serial { font-size: 11px; color: var(--text3); margin-top: 2px; }
+        .devol-hint {
+            font-size: 12px;
+            color: var(--amber-soft-text);
+            margin-top: 10px;
+            display: none;
+        }
     </style>
 </head>
 <body>
@@ -473,6 +540,26 @@
                     <div id="infNotas">Sin observaciones</div>
                 </div>
             </div>
+        </div>
+
+        <div class="card" id="devolChecklistCard" style="display:none">
+            <div class="card-title">📷 Verificación de equipos devueltos</div>
+            <p style="color:var(--text3);font-size:12px;margin-bottom:16px">Escanea el código de cada equipo para confirmar que fue devuelto. No podrás confirmar la devolución hasta completar la lista.</p>
+
+            <div class="devol-progress">
+                <div class="devol-progress-track"><div class="devol-progress-fill" id="devolProgressFill" style="width:0%"></div></div>
+                <span class="devol-progress-count"><span id="devolDone">0</span>/<span id="devolTotal">0</span> escaneados</span>
+            </div>
+
+            <button type="button" class="btn btn-ghost" id="devolScanToggle" onclick="toggleDevolScanner()" style="background:var(--surface2);border:1px solid var(--border);width:100%;margin-bottom:10px">📷 Escanear equipo</button>
+            <div id="devolScanArea" style="display:none;margin-bottom:12px">
+                <div id="devolScannerRegion"></div>
+                <p id="devolScanStatus" style="font-size:12px;color:var(--text3);text-align:center;margin-top:6px"></p>
+            </div>
+            <input type="text" id="devolManualCode" placeholder="O escribe el código/serial exacto y presiona Enter…" style="width:100%;margin-bottom:16px" onkeydown="if(event.key==='Enter'){event.preventDefault();onDevolScan(this.value);this.value='';}">
+
+            <div class="devol-list" id="devolChecklist"></div>
+            <p class="devol-hint" id="devolHint">⚠️ Faltan equipos por escanear para poder confirmar</p>
         </div>
 
         <div class="card">
@@ -559,7 +646,7 @@
             </div>
 
             <div style="display: flex; gap: 12px; margin-top: 24px;">
-                <button class="btn btn-primary" onclick="submitSignatureForm()" style="flex: 1;">
+                <button class="btn btn-primary" id="btnConfirmar" onclick="submitSignatureForm()" style="flex: 1;">
                     ✅ Confirmar Firma
                 </button>
             </div>
@@ -726,6 +813,15 @@
                     notasEl.textContent = 'Sin observaciones';
                 }
 
+                // Verificación por escaneo obligatoria para devolución de préstamo masivo
+                const $devolCard = $('devolChecklistCard');
+                if (tipoDocumento === 'masivo' && tipoFirma === 'devolucion' && Array.isArray(loanData.items) && loanData.items.length) {
+                    $devolCard.style.display = 'block';
+                    initDevolChecklist(loanData.items);
+                } else {
+                    $devolCard.style.display = 'none';
+                }
+
                 // Inicializar firma
                 initSignaturePad();
                 let msg;
@@ -745,6 +841,125 @@
                 showAlert(msg, 'info');
             } catch (err) {
                 showAlert('Error al cargar datos: ' + err.message, 'error');
+            }
+        }
+
+        // ── Verificación por escaneo de la devolución (préstamo masivo) ──────────
+        let devolScanner = null;
+        let devolItemsState = [];
+        let _devolLastScan = 0;
+
+        function initDevolChecklist(items) {
+            devolItemsState = items.map(it => ({
+                id: it.equipo_id,
+                nombre: it.equipo_nombre || 'Equipo',
+                serial: it.equipo_serial,
+                devuelto: false
+            }));
+            $('devolTotal').textContent = devolItemsState.length;
+            renderDevolChecklist();
+        }
+
+        function devolucionCompleta() {
+            return devolItemsState.length > 0 && devolItemsState.every(it => it.devuelto);
+        }
+
+        const DEVOL_CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        const DEVOL_PENDING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
+        function renderDevolChecklist() {
+            const done = devolItemsState.filter(it => it.devuelto).length;
+            const total = devolItemsState.length;
+            $('devolDone').textContent = done;
+            $('devolTotal').textContent = total;
+            $('devolProgressFill').style.width = total ? Math.round((done / total) * 100) + '%' : '0%';
+
+            $('devolChecklist').innerHTML = devolItemsState.map(it => `
+                <div class="devol-item${it.devuelto ? ' is-done' : ''}">
+                    <div class="devol-check">${it.devuelto ? DEVOL_CHECK_ICON : DEVOL_PENDING_ICON}</div>
+                    <div>
+                        <div class="devol-name">${it.nombre}</div>
+                        ${it.serial && it.serial !== 'N/A' ? `<div class="devol-serial">Serial: ${it.serial}</div>` : ''}
+                    </div>
+                </div>
+            `).join('');
+
+            const completa = devolucionCompleta();
+            const btn = $('btnConfirmar');
+            if (btn) btn.disabled = !completa;
+            const hint = $('devolHint');
+            if (hint) hint.style.display = (total && !completa) ? 'block' : 'none';
+        }
+
+        async function toggleDevolScanner() {
+            if (devolScanner) await closeDevolScanner();
+            else await openDevolScanner();
+        }
+
+        async function openDevolScanner() {
+            const area = $('devolScanArea'), status = $('devolScanStatus');
+            area.style.display = 'block';
+            status.textContent = 'Iniciando cámara…';
+            await new Promise(r => setTimeout(r, 150));
+            if (typeof Html5Qrcode === 'undefined') {
+                status.textContent = 'Librería de escaneo no disponible';
+                return;
+            }
+            devolScanner = new Html5Qrcode('devolScannerRegion');
+            const config = { fps: 25, qrbox: { width: 260, height: 80 } };
+            if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+                config.formatsToSupport = [Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.QR_CODE];
+            }
+            try {
+                await devolScanner.start({ facingMode: 'environment' }, config, (text) => onDevolScan(text), () => {});
+                status.textContent = 'Apunta al código del equipo';
+            } catch (err) {
+                status.textContent = 'Sin acceso a cámara: ' + (err.message || err);
+                devolScanner = null;
+                area.style.display = 'none';
+            }
+        }
+
+        async function closeDevolScanner() {
+            if (devolScanner) {
+                try { if (devolScanner.isScanning) await devolScanner.stop(); devolScanner.clear(); } catch {}
+                devolScanner = null;
+            }
+            $('devolScannerRegion').innerHTML = '';
+            $('devolScanArea').style.display = 'none';
+            $('devolScanStatus').textContent = '';
+        }
+
+        function onDevolScan(text) {
+            text = (text || '').trim();
+            if (!text) return;
+            const now = Date.now();
+            if (now - _devolLastScan < 1200) return;
+            _devolLastScan = now;
+
+            let targetId = null;
+            try {
+                const url = new URL(text);
+                const m = url.pathname.match(/\/equipo\/(\d+)/);
+                if (m) targetId = parseInt(m[1]);
+            } catch {
+                if (/^\d+$/.test(text)) targetId = parseInt(text);
+            }
+
+            let item = targetId ? devolItemsState.find(it => it.id === targetId) : null;
+            if (!item) item = devolItemsState.find(it => it.serial && it.serial === text);
+
+            if (!item) { showAlert('Código no reconocido o no pertenece a este préstamo', 'error'); return; }
+            if (item.devuelto) { showAlert(`${item.nombre} ya fue registrado`, 'info'); return; }
+
+            item.devuelto = true;
+            renderDevolChecklist();
+            const faltan = devolItemsState.filter(it => !it.devuelto).length;
+            if (devolucionCompleta()) {
+                showAlert('✅ Todos los equipos escaneados. Ya puedes confirmar la devolución.', 'success');
+                closeDevolScanner();
+            } else {
+                showAlert(`✅ ${item.nombre} marcado como devuelto (faltan ${faltan})`, 'success');
             }
         }
 
@@ -1057,6 +1272,13 @@
         }
 
         async function submitSignatureForm() {
+            // Devolución de préstamo masivo: exige escanear todos los equipos antes de confirmar
+            if (tipoDocumento === 'masivo' && tipoFirma === 'devolucion' && devolItemsState.length && !devolucionCompleta()) {
+                const faltan = devolItemsState.filter(it => !it.devuelto).length;
+                showAlert(`⚠️ Debes escanear los ${faltan} equipo(s) pendiente(s) antes de confirmar la devolución`, 'error');
+                return;
+            }
+
             // Validar checkbox de aceptación según tipo de documento
             if (tipoDocumento === 'asignacion') {
                 const checkboxAsignacion = document.getElementById('aceptarPoliticaAsignacion');
@@ -1260,6 +1482,10 @@
                 } else {
                     const checkboxPrestamo = document.getElementById('aceptarTerminos');
                     form3.append('terminos_aceptados', checkboxPrestamo ? checkboxPrestamo.checked : false);
+                }
+
+                if (tipoDocumento === 'masivo' && tipoFirma === 'devolucion') {
+                    form3.append('equipos_confirmados', JSON.stringify(devolItemsState.filter(it => it.devuelto).map(it => it.id)));
                 }
                 
                 // Solo agregar URLs de imágenes si existen (prestamos)

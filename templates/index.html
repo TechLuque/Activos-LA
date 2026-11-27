@@ -975,6 +975,17 @@
           <th>Nombre</th><th>Descripción</th><th>Departamento</th><th>Creado</th><th>Acciones</th>
         </tr></thead><tbody id="rolesTbody"></tbody></table>
       </div>
+
+      <div class="pg-header" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--border)">
+        <div class="pg-heading"><h2>Áreas de acceso y permisos</h2><p>El administrador siempre ve y modifica todo. Define aquí qué módulos puede ver cada área de acceso restringida (ej. "finanzas") para luego asignársela a un responsable.</p></div>
+      </div>
+      <div class="filter-row" style="margin-bottom:20px">
+        <div class="filter-field"><label>➕ Nueva área de acceso</label>
+          <input id="nuevaAreaInput" type="text" placeholder="Ej: contabilidad" onkeydown="if(event.key==='Enter'){event.preventDefault();crearAreaAcceso();}">
+        </div>
+        <button class="btn btn-primary" style="align-self:flex-end" onclick="crearAreaAcceso()">Crear área</button>
+      </div>
+      <div id="permisosMatrix"></div>
     </section>
 
     <!-- ═══════════════════ ETIQUETAS ═══════════════════ -->
@@ -1289,6 +1300,7 @@
         <div class="fg"><label>Teléfono</label><input id="uTel" type="tel" placeholder="Ej: 300 123 4567" autocomplete="off"></div>
         <div class="fg s2"><label>Email notificaciones</label><input id="uNotifEmail" type="email" placeholder="Correo alternativo para notificaciones (opcional)" autocomplete="off"></div>
         <div class="fg"><label>Estado</label><select id="uEst"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></div>
+        <div class="fg"><label>Área de acceso</label><select id="uAreaAcceso"><option value="admin">Administrador (acceso total)</option></select></div>
       </div>
       <div class="form-actions">
         <button class="btn btn-ghost" onclick="close('ovUsr')">Cancelar</button>
@@ -1618,7 +1630,7 @@
 <div class="overlay" id="ovLoanMasivo">
   <div class="modal modal-lg">
     <div class="modal-head">
-      <div><h3>Préstamo masivo</h3><p>Escanea o busca los equipos para el préstamo</p></div>
+      <div><h3>Préstamo masivo</h3><p>Escanea el código de cada equipo para agregarlo al préstamo</p></div>
       <button class="m-close" onclick="closeLmScanner();close('ovLoanMasivo')">✕</button>
     </div>
     <div class="modal-body">
@@ -1638,7 +1650,7 @@
           <label>Equipos seleccionados *</label>
           <div id="lmChips" style="display:flex;flex-wrap:wrap;gap:6px;min-height:36px;padding:8px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px"></div>
           <div style="position:relative">
-            <input type="text" id="lmEqSearch" placeholder="O busca por nombre, serial o marca…" style="width:100%" oninput="filterEquiposMasivo()" onkeydown="filterEquiposMasivoKey(event)">
+            <input type="text" id="lmEqSearch" placeholder="Escanea o escribe el código/serial exacto y presiona Enter…" style="width:100%" oninput="filterEquiposMasivo()" onkeydown="filterEquiposMasivoKey(event)">
             <div id="lmEqList" style="position:absolute;top:100%;left:0;right:0;background:var(--surface2);border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;max-height:200px;overflow-y:auto;z-index:10;display:none"></div>
           </div>
           <div style="font-size:11px;color:var(--text3);margin-top:4px" id="lmEqCount">0 equipos seleccionados</div>
@@ -1665,9 +1677,9 @@
     </div>
     <div class="modal-body">
       <div id="lmItemsAddBox" style="display:none;margin-bottom:14px">
-        <label>Agregar equipo</label>
+        <label>Agregar equipo (escanea o escribe el código exacto)</label>
         <div style="position:relative">
-          <input type="text" id="lmItemsAddSearch" placeholder="Busca por nombre, serial o marca…" style="width:100%" oninput="filterEquiposMasivoEdit()">
+          <input type="text" id="lmItemsAddSearch" placeholder="Escanea o escribe el código/serial exacto y presiona Enter…" style="width:100%" oninput="filterEquiposMasivoEdit()" onkeydown="filterEquiposMasivoEditKey(event)">
           <div id="lmItemsAddList" style="position:absolute;top:100%;left:0;right:0;background:var(--surface2);border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;max-height:200px;overflow-y:auto;z-index:10;display:none"></div>
         </div>
       </div>

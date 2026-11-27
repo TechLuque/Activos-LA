@@ -2,6 +2,8 @@
    STATE & HELPERS
 ════════════════════════════════════════════════════ */
 let EQ=[],USR=[],LOANS=[],LOANS_MASIVOS=[],MANTS=[],LICENCIAS=[],APLICATIVOS=[],CELULARES=[],SIMCARDS=[],ASIGNACIONES=[],DASH={},TIPOS=[],ROLES=[];
+let PERMISOS={modulos:[],areas:{}};
+let CURRENT_USER=null;
 let editEqId=null, editUsrId=null, editMantId=null, editLoanId=null, editLicenseId=null, curHVId=null;
 let TIPOS_DOCUMENTO=[], curDocUsrId=null, curDocUsrFull=null, docHistorialRaw=[];
 let _loanScanTimer=null;
@@ -279,7 +281,7 @@ function nav(page){
   if(page==='documentos')_safe(renderDocumentos,'documentos');
   if(page==='reportes')_safe(renderReportes,'reportes');
   if(page==='admin-tipos')_safe(renderTipos,'tipos');
-  if(page==='admin-roles'){_safe(loadRoles,'loadRoles');_safe(renderRoles,'roles');}
+  if(page==='admin-roles'){_safe(loadRoles,'loadRoles');_safe(renderRoles,'roles');loadPermisos().then(()=>_safe(renderPermisos,'permisos'));}
   if(page==='etiquetas')_safe(renderEtiquetas,'etiquetas');
   if(page==='entregalibro')_safe(loadEntregas,'entregalibro');
 }
@@ -298,9 +300,8 @@ function _aplicarRestriccionArea(permitidas){
   });
 }
 
-// Cuenta exclusiva del área 'entregalibro': solo ve este módulo, renombrado a "Objetos perdidos"
-function _aplicarRestriccionEntregaLibro(){
-  _aplicarRestriccionArea(['entregalibro']);
+// Cuenta exclusiva del módulo 'entregalibro': se renombra a "Objetos perdidos"
+function _renombrarEntregaLibro(){
   const navBtn=document.querySelector(`.nav-btn[onclick="nav('entregalibro')"]`);
   if(navBtn) navBtn.innerHTML='<div class="nav-icon">🧳</div> Objetos perdidos';
   const heading=document.querySelector('#page-entregalibro .pg-heading h2');
@@ -312,20 +313,22 @@ function _aplicarRestriccionEntregaLibro(){
 
 async function init(){
   applyThemeIcon();
-  const [user]=await Promise.all([api('/api/user').catch(()=>null),loadAll()]);
-  const esFinanzas=user&&user.area_acceso==='finanzas';
-  const esEntregaLibro=user&&user.area_acceso==='entregalibro';
+  const [user]=await Promise.all([api('/api/user').catch(()=>null),loadAll(),loadPermisos()]);
+  CURRENT_USER=user&&!user.error?user:null;
+  const modulos=user&&user.modulos_permitidos; // null = sin restricción (admin ve todo)
   if(user&&!user.error){
     $('uName').textContent=user.nombre||'Administrador';
     $('userEmail').textContent=user.email||'email@example.com';
     $('pgDate').textContent=`Hola, ${user.nombre||'Administrador'} · ${new Date().toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})}`;
   }
-  if(esFinanzas)_aplicarRestriccionArea(['documentos','usuarios']);
-  if(esEntregaLibro)_aplicarRestriccionEntregaLibro();
+  if(modulos){
+    _aplicarRestriccionArea(modulos);
+    // Cuenta exclusiva del módulo 'entregalibro': se renombra a "Objetos perdidos"
+    if(modulos.length===1&&modulos[0]==='entregalibro')_renombrarEntregaLibro();
+  }
   renderDashboard();
   const activePage=document.querySelector('.page.active')?.id?.replace('page-','');
-  if(esFinanzas) nav('documentos');
-  else if(esEntregaLibro) nav('entregalibro');
+  if(modulos&&modulos.length)nav(modulos[0]);
   else if(activePage&&activePage!=='dashboard') nav(activePage);
   const eqMatch=window.location.pathname.match(/\/equipo\/(\d+)/);
   if(eqMatch){
@@ -464,6 +467,32 @@ async function loadRoles(){
     }
   }catch(e){
   }
+}
+
+// Cargar catálogo de módulos + matriz de permisos por área de acceso
+async function loadPermisos(){
+  try{
+    const res=await api('/api/permisos');
+    if(res&&!res.error) PERMISOS=res;
+  }catch(e){
+  }
+}
+
+function _fillAreaAccesoSelect(selected){
+  const sel=$('uAreaAcceso');
+  if(!sel)return;
+  sel.innerHTML='<option value="admin">Administrador (acceso total)</option>';
+  Object.keys(PERMISOS.areas||{}).sort().forEach(area=>{
+    const opt=document.createElement('option');
+    opt.value=area;
+    opt.textContent=area;
+    sel.appendChild(opt);
+  });
+  sel.value=selected||'admin';
+  // Solo un administrador puede asignar el área de acceso (el backend también lo exige)
+  const esAdmin=!CURRENT_USER||CURRENT_USER.area_acceso==='admin';
+  sel.disabled=!esAdmin;
+  sel.title=esAdmin?'':'Solo un administrador puede cambiar esto';
 }
 
 // Actualizar select de tipos en modal de equipos
@@ -1838,9 +1867,9 @@ async function saveRol(){
 
 async function deleteRol(id,nombre){
   if(!confirm(`¿Eliminar rol "${nombre}"? Esta acción no se puede deshacer.`))return;
-  
+
   const res=await api(`/api/roles/${id}`,'DELETE');
-  
+
   if(res.ok){
     ROLES=ROLES.filter(r=>r.id!==id);
     renderRoles();
@@ -1848,6 +1877,74 @@ async function deleteRol(id,nombre){
   }else{
     toast('Error al eliminar el rol','err');
   }
+}
+
+/* ════════════════════════════════════════════════════
+   ÁREAS DE ACCESO Y PERMISOS
+   El administrador ('admin') siempre ve y modifica todo — esta matriz solo
+   configura qué puede ver cada área de acceso restringida.
+════════════════════════════════════════════════════ */
+function renderPermisos(){
+  const cont=$('permisosMatrix');
+  if(!cont)return;
+  const areas=Object.keys(PERMISOS.areas||{}).sort();
+  if(!areas.length){
+    cont.innerHTML='<div class="empty"><div class="empty-icon">🔐</div><h3>Sin áreas restringidas</h3><p>Crea una arriba y marca los módulos a los que puede entrar.</p></div>';
+    return;
+  }
+  cont.innerHTML=`<div class="tbl-wrap"><table><thead><tr>
+    <th>Módulo</th>${areas.map(a=>`<th style="text-align:center;text-transform:capitalize">${a}</th>`).join('')}<th style="text-align:center">Acciones</th>
+  </tr></thead><tbody>
+    ${PERMISOS.modulos.map(m=>`
+      <tr>
+        <td>${m.label}</td>
+        ${areas.map(a=>`<td style="text-align:center"><input type="checkbox" class="permiso-check" data-area="${a}" data-modulo="${m.key}" ${(PERMISOS.areas[a]||[]).includes(m.key)?'checked':''}></td>`).join('')}
+        <td></td>
+      </tr>
+    `).join('')}
+  </tbody><tfoot><tr>
+    <td><strong>Guardar / eliminar</strong></td>
+    ${areas.map(a=>`<td style="text-align:center;white-space:nowrap">
+      <button class="btn btn-sm btn-primary" onclick="guardarPermisosArea('${a}')" title="Guardar permisos de ${a}">💾 Guardar</button>
+      <button class="btn btn-sm btn-ghost" onclick="eliminarAreaAcceso('${a}')" title="Eliminar área">🗑️</button>
+    </td>`).join('')}
+    <td></td>
+  </tr></tfoot></table></div>`;
+}
+
+function _modulosMarcadosDeArea(area){
+  return [...document.querySelectorAll(`#permisosMatrix input[data-area="${area}"]:checked`)].map(i=>i.dataset.modulo);
+}
+
+async function guardarPermisosArea(area){
+  const modulos=_modulosMarcadosDeArea(area);
+  const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'PUT',{modulos});
+  if(res.error){toast('❌ '+res.error,'err');return;}
+  PERMISOS.areas[area]=modulos;
+  toast(`✅ Permisos de "${area}" actualizados`,'ok');
+}
+
+async function eliminarAreaAcceso(area){
+  if(!confirm(`¿Eliminar el área de acceso "${area}"? Solo es posible si ningún usuario la tiene asignada.`))return;
+  const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'DELETE');
+  if(res.error){toast('❌ '+res.error,'err');return;}
+  delete PERMISOS.areas[area];
+  renderPermisos();
+  toast(`Área "${area}" eliminada`,'info');
+}
+
+async function crearAreaAcceso(){
+  const input=$('nuevaAreaInput');
+  const area=(input.value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
+  if(!area){toast('❌ Escribe un nombre para la nueva área','err');return;}
+  if(area==='admin'){toast('❌ "admin" ya existe y no se puede restringir','err');return;}
+  if(PERMISOS.areas[area]){toast('❌ Esa área ya existe','err');return;}
+  const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'PUT',{modulos:[]});
+  if(res.error){toast('❌ '+res.error,'err');return;}
+  PERMISOS.areas[area]=[];
+  input.value='';
+  renderPermisos();
+  toast(`✅ Área "${area}" creada — marca sus módulos y guarda`,'ok');
 }
 
 /* ════════════════════════════════════════════════════
@@ -2439,7 +2536,8 @@ function openUsrModal(){
   $('uPass').required=true;
   $('uEst').value='activo';
   $('uRol').value='';
-  
+  _fillAreaAccesoSelect('admin');
+
   // Llenar select de roles
   const rolSel=$('uRol');
   rolSel.innerHTML='<option value="">Seleccionar cargo…</option>';
@@ -2467,7 +2565,8 @@ function editUsr(id){
   $('uTel').value=u.telefono||'';
   $('uNotifEmail').value=u.notification_email||'';
   $('uEst').value=u.estado;
-  
+  _fillAreaAccesoSelect(u.area_acceso||'admin');
+
   // Llenar y seleccionar cargo
   const rolSel=$('uRol');
   rolSel.innerHTML='<option value="">Seleccionar cargo…</option>';
@@ -2518,6 +2617,11 @@ async function saveUsr(){
     estado: document.getElementById('uEst')?.value || 'activo',
     rol_id: rolId
   };
+  // Solo un admin puede asignar el área de acceso — el backend rechaza el campo
+  // si lo envía cualquier otra sesión, así que ni se incluye en ese caso.
+  if(!CURRENT_USER||CURRENT_USER.area_acceso==='admin'){
+    data.area_acceso=document.getElementById('uAreaAcceso')?.value||'admin';
+  }
   
   isSubmitting = true;
   const btn = document.getElementById('saveUsrBtn');
@@ -4042,6 +4146,9 @@ function _lmRemoveEquipo(id){
   filterEquiposMasivo();
 }
 
+// La búsqueda es solo informativa: para AGREGAR un equipo es obligatorio escanear
+// su código (cámara) o escribir el código/serial EXACTO y presionar Enter. Así
+// se evita agregar equipos "a ojo" sin tener el activo físico en mano.
 function filterEquiposMasivo(){
   clearTimeout(_masivoScanTimer);
   const q=($('lmEqSearch').value||'').trim();
@@ -4058,27 +4165,23 @@ function filterEquiposMasivo(){
     (e.tipo_nombre||e.tipo||'').toLowerCase().includes(ql)
   );
 
-  // Mostrar dropdown inmediatamente (búsqueda manual normal)
   list.style.display='block';
   if(!filtered.length){
     list.innerHTML='<div style="padding:12px;color:var(--text3);font-size:12px">No hay equipos disponibles</div>';
   }else{
     list.innerHTML=filtered.slice(0,30).map(e=>`
-      <div style="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.15s"
-           onmouseover="this.style.background='var(--surface3)'"
-           onmouseout="this.style.background='transparent'"
-           onclick="_lmAddEquipo(${e.id})">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
         <div style="font-size:13px;font-weight:600;color:var(--text)">${e.nombre}</div>
         <div style="font-size:11px;color:var(--text3)">${e.tipo_nombre||e.tipo||''} ${e.serial?'· Serial: '+e.serial:''}</div>
       </div>
     `).join('');
   }
 
-  // Auto-add tras 150ms de pausa (escáner termina en <100ms, humano sigue escribiendo)
+  // Auto-add tras 150ms de pausa solo si es coincidencia EXACTA de código/serial
+  // (así se comporta un escáner de código de barras tipo teclado).
   _masivoScanTimer=setTimeout(()=>{
     const exact=base.find(e=>(e.serial&&e.serial.toLowerCase()===ql)||String(e.id)===q);
-    if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado ✓`,'ok');return;}
-    if(filtered.length===1){_lmAddEquipo(filtered[0].id);toast(`${filtered[0].nombre} agregado ✓`,'ok');}
+    if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado ✓`,'ok');}
   },150);
 }
 
@@ -4099,15 +4202,7 @@ function filterEquiposMasivoKey(e){
   // Coincidencia exacta por serial o ID (escáner de código de barras)
   const exact=base.find(eq=>(eq.serial&&eq.serial.toLowerCase()===ql)||String(eq.id)===q);
   if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado ✓`,'ok');return;}
-  // Única coincidencia en búsqueda general
-  const filtered=base.filter(eq=>
-    (eq.nombre||'').toLowerCase().includes(ql)||
-    (eq.serial||'').toLowerCase().includes(ql)||
-    (eq.marca||'').toLowerCase().includes(ql)||
-    (eq.tipo_nombre||eq.tipo||'').toLowerCase().includes(ql)
-  );
-  if(filtered.length===1){_lmAddEquipo(filtered[0].id);toast(`${filtered[0].nombre} agregado ✓`,'ok');}
-  else if(!filtered.length)toast('Equipo no encontrado','err');
+  toast('Código/serial no encontrado — escanea o escribe el código exacto del equipo','err');
 }
 
 document.addEventListener('click',function(e){
@@ -4209,6 +4304,8 @@ function viewLoanMasivoItems(id){
   document.getElementById('ovLoanMasivoItems').classList.add('open');
 }
 
+// Igual que en la creación: la lista es solo informativa, agregar exige
+// escanear o escribir el código/serial exacto (ver filterEquiposMasivoEditKey).
 function filterEquiposMasivoEdit(){
   const q=($('lmItemsAddSearch').value||'').trim().toLowerCase();
   const list=$('lmItemsAddList');
@@ -4225,14 +4322,28 @@ function filterEquiposMasivoEdit(){
     list.innerHTML='<div style="padding:12px;color:var(--text3);font-size:12px">No hay equipos disponibles</div>';
   }else{
     list.innerHTML=filtered.slice(0,30).map(e=>`
-      <div style="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border)"
-           onmouseover="this.style.background='var(--surface3)'"
-           onmouseout="this.style.background='transparent'"
-           onclick="addEquipoToMasivo(${_currentMasivoId},${e.id})">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
         <div style="font-size:13px;font-weight:600;color:var(--text)">${e.nombre}</div>
         <div style="font-size:11px;color:var(--text3)">${e.tipo_nombre||e.tipo||''} ${e.serial?'· Serial: '+e.serial:''}</div>
       </div>
     `).join('');
+  }
+}
+
+function filterEquiposMasivoEditKey(e){
+  if(e.key!=='Enter')return;
+  e.preventDefault();
+  const q=($('lmItemsAddSearch').value||'').trim();
+  if(!q)return;
+  const ql=q.toLowerCase();
+  const base=window.equiposMasivoEditDisponibles||[];
+  const exact=base.find(eq=>(eq.serial&&eq.serial.toLowerCase()===ql)||String(eq.id)===q);
+  if(exact){
+    $('lmItemsAddSearch').value='';
+    $('lmItemsAddList').style.display='none';
+    addEquipoToMasivo(_currentMasivoId,exact.id);
+  }else{
+    toast('Código/serial no encontrado — escanea o escribe el código exacto del equipo','err');
   }
 }
 
