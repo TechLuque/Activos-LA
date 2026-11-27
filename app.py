@@ -1334,8 +1334,7 @@ def create_rol():
         result = repo.create_rol({
             'nombre': nombre,
             'descripcion': descripcion,
-            'departamento': departamento,
-            'permisos': '[]'
+            'departamento': departamento
         })
 
         if isinstance(result, list) and len(result) > 0:
