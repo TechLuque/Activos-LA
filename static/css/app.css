@@ -498,10 +498,10 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{opacity:1}
   animation:toastIn .3s cubic-bezier(.34,1.56,.64,1);
   pointer-events:all;min-width:240px;max-width:360px;
 }
-.toast.ok{border-left:3px solid var(--green)}
-.toast.err{border-left:3px solid var(--red)}
-.toast.info{border-left:3px solid var(--blue)}
-.toast.warn{border-left:3px solid var(--amber)}
+.toast.ok{background:var(--green-soft);border-color:var(--green)}
+.toast.err{background:var(--red-soft);border-color:var(--red)}
+.toast.info{background:var(--blue-soft);border-color:var(--blue)}
+.toast.warn{background:var(--amber-soft);border-color:var(--amber)}
 @keyframes toastIn{from{transform:translateX(80px);opacity:0}to{transform:translateX(0);opacity:1}}
 
 .chip{font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px;cursor:pointer}
