@@ -48,6 +48,36 @@ def cache_invalidate(key):
     _cache_ttl.pop(key, None)
 
 
+# ── Límite de intentos de login ───────────────────────────────────────────────
+# Contador en memoria por proceso: en Vercel (serverless) cada instancia fría
+# tiene su propio contador, así que esto NO es un límite global estricto, pero
+# sí frena la fuerza bruta dentro de una misma instancia/sesión de ejecución.
+LOGIN_FAIL_LIMIT = 5
+LOGIN_FAIL_WINDOW_SECONDS = 300  # 5 minutos
+
+_login_fails: dict = {}
+
+
+def registrar_intento_fallido(key: str) -> int:
+    """Suma un intento fallido para esa clave (ip+usuario) y devuelve el total vigente."""
+    now = time.time()
+    count, expira = _login_fails.get(key, (0, 0))
+    if now > expira:
+        count = 0
+    count += 1
+    _login_fails[key] = (count, now + LOGIN_FAIL_WINDOW_SECONDS)
+    return count
+
+
+def login_bloqueado(key: str) -> bool:
+    count, expira = _login_fails.get(key, (0, 0))
+    return count >= LOGIN_FAIL_LIMIT and time.time() <= expira
+
+
+def limpiar_intentos_fallidos(key: str):
+    _login_fails.pop(key, None)
+
+
 def get_tipos_map() -> dict:
     """Devuelve {id: nombre} de tipos_equipos con caché de 5 min."""
     cached = cache_get('tipos_equipos')

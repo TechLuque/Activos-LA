@@ -3,6 +3,8 @@ from flask_compress import Compress
 import hashlib
 import json
 import os
+import re
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, date, timedelta
 import base64
@@ -20,6 +22,7 @@ from db import (
     cache_invalidate, get_tipos_map,
     SUPABASE_URL, SUPABASE_KEY, SUPABASE_SECRET_KEY, SUPABASE_STORAGE_BUCKET
 )
+import db
 import repositories as repo
 
 # Cargar variables de entorno (db.py ya llama load_dotenv, pero lo mantenemos por compatibilidad)
@@ -28,8 +31,16 @@ load_dotenv()
 
 # Flask app
 app = Flask(__name__, static_folder='static', template_folder='templates')
-app.secret_key = os.getenv('SECRET_KEY', 'tu-clave-secreta-super-segura-24-de-marzo-2026')
+# Sin SECRET_KEY en el entorno, se genera una aleatoria al arrancar (las sesiones
+# se invalidan en cada reinicio, pero nunca queda un secreto predecible/público
+# firmando las cookies — a diferencia de un valor fijo hardcodeado en el repo).
+app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+# Secure solo en Vercel (HTTPS real) — en local (http://127.0.0.1) el navegador
+# descarta una cookie Secure y nadie podría loguearse para probar la app.
+app.config['SESSION_COOKIE_SECURE'] = bool(os.getenv('VERCEL'))
 Compress(app)
 
 def _asset_version(path: str) -> str:
@@ -80,8 +91,11 @@ def set_response_headers(response):
 # ═══════════════════════════════════════════════════════════════
 
 DEPARTAMENTOS_VALIDOS = ['Finanzas', 'Plataformas', 'Producción', 'Academia', 'Contenido', 'Gerencia']
+# Valor de `usuarios.area_acceso` para responsables sin contraseña: nunca inician
+# sesión, así que no deben quedar con 'admin' (acceso total) por defecto.
+AREA_SIN_ACCESO = 'sin_acceso'
 TIPOS_MANTENIMIENTO = ['preventivo', 'correctivo', 'inspección']
-ESTADOS_MANTENIMIENTO = ['pendiente', 'completado', 'cancelado', 'en_progreso']
+ESTADOS_MANTENIMIENTO = ['pendiente', 'en_proceso', 'completado', 'cancelado']
 ESTADOS_USUARIO = ['activo', 'inactivo']
 WHATSAPP_STATUS = ['activo', 'bloqueado']
 ESTADOS_SIM = ['activo', 'reserva', 'bloqueado', 'desactivado']
@@ -100,6 +114,34 @@ def _server_error(e):
     import traceback
     print(f"[ERROR] {type(e).__name__}: {e}\n{traceback.format_exc()}", flush=True)
     return jsonify({'error': 'Error interno del servidor'}), 500
+
+
+def _generar_firma_token() -> str:
+    """Token no adivinable para los links públicos de firma (/firma/<id>?token=...)."""
+    return secrets.token_urlsafe(24)
+
+
+def _token_de_request() -> str:
+    """Token recibido en query string (GET) o en el body del form (POST multipart)."""
+    return request.values.get('token', '')
+
+
+def _token_publico_valido(registro: dict | None, token_recibido: str) -> bool:
+    """Compara el token guardado contra el recibido sin revelar si el id existe.
+
+    Filas viejas (sin firma_token, columna agregada después) devuelven NULL:
+    el acceso público a esas filas queda deshabilitado hasta que se regenere
+    el link desde la app ya logueada.
+    """
+    token_guardado = (registro or {}).get('firma_token')
+    if not token_guardado or not token_recibido:
+        return False
+    return secrets.compare_digest(str(token_guardado), str(token_recibido))
+
+
+def _rechazo_publico():
+    """404 genérico: no revela si el id existe o si solo falló el token."""
+    return jsonify({'error': 'No encontrado'}), 404
 
 
 def _parse_extra_img_urls(raw):
@@ -581,7 +623,7 @@ MODULOS = {
     'equipos':       {'label': 'Equipos',          'rutas': ('/api/equipos', '/api/hoja_vida', '/api/adjuntos')},
     'mantenimientos':{'label': 'Mantenimientos',   'rutas': ('/api/mantenimientos',)},
     'licencias':     {'label': 'Licencias',        'rutas': ('/api/licencias', '/api/equipos-licencias')},
-    'aplicativos':   {'label': 'Aplicativos',      'rutas': ('/api/aplicativos', '/api/pagos-aplicativos')},
+    'aplicativos':   {'label': 'Aplicativos',      'rutas': ('/api/aplicativos',)},
     'celulares':     {'label': 'Celulares',        'rutas': ('/api/celulares',)},
     'simcards':      {'label': 'SIM Cards',        'rutas': ('/api/simcards', '/api/bloqueos')},
     'asignaciones':  {'label': 'Asignaciones',     'rutas': ('/api/asignaciones-equipos',)},
@@ -590,7 +632,7 @@ MODULOS = {
     'entregalibro':  {'label': 'Entrega Libro',    'rutas': ('/api/entregas-libro',)},
     'admin-tipos':   {'label': 'Tipos de Equipos', 'rutas': ('/api/tipos-equipos',)},
     'admin-roles':   {'label': 'Roles',            'rutas': ('/api/roles', '/api/permisos')},
-    'etiquetas':     {'label': 'Etiquetas',        'rutas': ()},
+    'etiquetas':     {'label': 'Etiquetas',        'rutas': ('/api/etiquetas',)},
 }
 
 # Rutas que cualquier usuario autenticado puede usar, sin importar sus permisos
@@ -656,23 +698,32 @@ def api_login():
         data = request.get_json()
         username = data.get('username', '').strip()
         password = data.get('password', '').strip()
-        
+
         if not username or not password:
             return jsonify({'error': 'Usuario y contraseña requeridos'}), 400
-        
+
+        intentos_key = f'{request.remote_addr}:{username.lower()}'
+        if db.login_bloqueado(intentos_key):
+            return jsonify({'error': 'Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.'}), 429
+
         user = repo.get_usuario_by_login(username)
         if not user:
+            db.registrar_intento_fallido(intentos_key)
             return jsonify({'error': 'Usuario o contraseña incorrectos'}), 401
-        
-        # Verificar contraseña (comparar contra hash)
-        stored_password = user.get('password', '')
-        if not check_password_hash(stored_password, password):
+
+        # Verificar contraseña (comparar contra hash). Un responsable sin acceso
+        # al sistema no tiene password configurado: no puede iniciar sesión.
+        stored_password = user.get('password') or ''
+        if not stored_password or not check_password_hash(stored_password, password):
+            db.registrar_intento_fallido(intentos_key)
             return jsonify({'error': 'Usuario o contraseña incorrectos'}), 401
-        
+
+        db.limpiar_intentos_fallidos(intentos_key)
+
         # Verificar que el usuario esté activo
         if user.get('estado') != 'activo':
             return jsonify({'error': 'Usuario inactivo'}), 403
-        
+
         # Crear sesión
         session['user_id'] = user.get('id')
         session['username'] = user.get('nombre')
@@ -851,6 +902,22 @@ def get_usuarios():
     except Exception as e:
         return _server_error(e)
 
+@app.route('/api/usuarios/con-acceso', methods=['GET'])
+@require_api_login
+@require_admin
+def get_usuarios_con_acceso():
+    """Lista solo los usuarios con acceso real al aplicativo (password configurado),
+    con el nombre del rol resuelto — para distinguirlos de los responsables simples
+    que solo reciben equipos. Nunca expone el hash de contraseña."""
+    try:
+        roles_por_id = {r['id']: r['nombre'] for r in repo.get_all_roles()}
+        con_acceso = [u for u in repo.get_all_usuarios() if u.get('area_acceso') != AREA_SIN_ACCESO]
+        for u in con_acceso:
+            u['rol_nombre'] = roles_por_id.get(u.get('rol_id')) or '—'
+        return jsonify(con_acceso)
+    except Exception as e:
+        return _server_error(e)
+
 @app.route('/api/usuarios/<int:id>', methods=['GET'])
 @require_api_login
 def get_usuario_detalle(id):
@@ -868,15 +935,19 @@ def get_usuario_detalle(id):
 def create_usuario():
     try:
         d = request.json
-        
+
         # Departamentos permitidos
-        
-        # Validar contraseña
-        password = d.get('password', '').strip()
-        if not password or len(password) < 6:
-            return jsonify({'error': 'Contraseña requerida y debe tener al menos 6 caracteres'}), 400
-        
-        # Resolver rol_id
+
+        # La contraseña es opcional: un responsable al que solo se le asignan
+        # equipos (nunca entra al aplicativo) se crea sin ella y sin acceso real.
+        # Si se manda, sí se valida igual que antes y habilita área de acceso.
+        password = (d.get('password') or '').strip()
+        tiene_acceso = bool(password)
+        if tiene_acceso and len(password) < 6:
+            return jsonify({'error': 'Contraseña debe tener al menos 6 caracteres'}), 400
+
+        # Resolver rol_id — el cargo es un dato organizacional independiente del
+        # acceso al sistema, sigue siendo obligatorio para todos los responsables.
         rol_id = d.get('rol_id', None)
         if not rol_id and d.get('rol_nombre'):
             rol = repo.get_rol_by_nombre(d['rol_nombre'])
@@ -893,17 +964,22 @@ def create_usuario():
         if not departamento or departamento not in DEPARTAMENTOS_VALIDOS:
             return jsonify({'error': f'Departamento inválido. Deben ser: {", ".join(DEPARTAMENTOS_VALIDOS)}'}), 400
 
-        if 'area_acceso' in d and session.get('area_acceso', 'admin') != 'admin':
-            return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
-        area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
-        if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
-            return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
+        if tiene_acceso:
+            if 'area_acceso' in d and session.get('area_acceso', 'admin') != 'admin':
+                return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
+            area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
+            if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
+                return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
+        else:
+            # Sin contraseña no hay acceso real: el área de acceso que venga en
+            # el request se ignora, nunca queda en 'admin' por defecto.
+            area_acceso = AREA_SIN_ACCESO
 
         usuario_data = {
             'nombre': d['nombre'],
             'email': d['email'],
             'notification_email': d.get('notification_email', '') or None,
-            'password': generate_password_hash(password),
+            'password': generate_password_hash(password) if tiene_acceso else None,
             'departamento': departamento,
             'telefono': d.get('telefono', ''),
             'estado': d.get('estado', 'activo'),
@@ -913,7 +989,9 @@ def create_usuario():
 
         result = repo.create_usuario(usuario_data)
         if isinstance(result, list) and len(result) > 0:
-            return jsonify(result[0]), 201
+            usuario = result[0]
+            usuario.pop('password', None)
+            return jsonify(usuario), 201
         return jsonify(result), 201
     except Exception as e:
         if 'email' in str(e).lower():
@@ -950,19 +1028,39 @@ def update_usuario(id):
         if 'notification_email' in d:
             update_data['notification_email'] = d.get('notification_email') or None
 
-        if 'area_acceso' in d:
+        # `quitar_acceso: true` revoca el acceso de alguien que lo tenía: vuelve
+        # a ser un responsable simple (sin password, sin área de acceso real).
+        if d.get('quitar_acceso'):
             if session.get('area_acceso', 'admin') != 'admin':
-                return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
-            area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
-            if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
-                return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
-            update_data['area_acceso'] = area_acceso
+                return jsonify({'error': 'Solo un administrador puede quitar el acceso al sistema'}), 403
+            update_data['password'] = None
+            update_data['area_acceso'] = AREA_SIN_ACCESO
+        else:
+            if 'area_acceso' in d:
+                if session.get('area_acceso', 'admin') != 'admin':
+                    return jsonify({'error': 'Solo un administrador puede asignar el área de acceso'}), 403
+                area_acceso = (d.get('area_acceso') or 'admin').strip().lower()
+                if area_acceso != 'admin' and area_acceso not in _areas_acceso_existentes():
+                    return jsonify({'error': f"Área de acceso '{area_acceso}' no existe. Créala primero en Roles."}), 400
+                update_data['area_acceso'] = area_acceso
 
-        if d.get('password', '').strip():
-            password = d.get('password', '').strip()
-            if len(password) < 6:
-                return jsonify({'error': 'Contraseña debe tener al menos 6 caracteres'}), 400
-            update_data['password'] = generate_password_hash(password)
+            if (d.get('password') or '').strip():
+                # Asignar/cambiar la contraseña de un usuario es tan sensible como
+                # su área de acceso: solo un administrador puede hacerlo desde aquí.
+                # El propio usuario cambia su contraseña por /api/cambiar-password,
+                # que sí exige la contraseña actual.
+                if session.get('area_acceso', 'admin') != 'admin':
+                    return jsonify({'error': 'Solo un administrador puede asignar contraseña a otro usuario'}), 403
+                password = d['password'].strip()
+                if len(password) < 6:
+                    return jsonify({'error': 'Contraseña debe tener al menos 6 caracteres'}), 400
+                update_data['password'] = generate_password_hash(password)
+                # Si antes era un responsable sin acceso y ahora se le da contraseña
+                # sin especificar área, queda como admin (igual que al crear).
+                if 'area_acceso' not in update_data:
+                    usuario_actual = repo.get_usuario(id)
+                    if not usuario_actual or usuario_actual.get('area_acceso') == AREA_SIN_ACCESO:
+                        update_data['area_acceso'] = 'admin'
 
         if rol_id:
             update_data['rol_id'] = rol_id
@@ -1181,6 +1279,75 @@ def create_tipo_equipo():
         if 'unique' in str(e).lower():
             return jsonify({'error': 'Este tipo de equipo ya existe'}), 400
         return _server_error(e)
+
+# Tope de generación por lote: evita insertar cantidades desproporcionadas por error.
+MAX_RESERVAS_POR_LOTE = 2000
+
+
+@app.route('/api/etiquetas/generar-reserva', methods=['POST'])
+@require_api_login
+@require_admin
+def generar_etiquetas_reserva():
+    """Crea equipos 'Reserva' con serial correlativo, listos para imprimir en lote
+    y usar después (editando nombre/marca) cuando llegue el activo real."""
+    try:
+        data = request.json or {}
+        try:
+            tipo_id = int(data.get('tipo_id'))
+            cantidad = int(data.get('cantidad'))
+        except (TypeError, ValueError):
+            return jsonify({'error': 'tipo_id y cantidad deben ser números'}), 400
+
+        if cantidad < 1 or cantidad > MAX_RESERVAS_POR_LOTE:
+            return jsonify({'error': f'La cantidad debe estar entre 1 y {MAX_RESERVAS_POR_LOTE}'}), 400
+
+        tipo = repo.get_tipo_equipo(tipo_id)
+        if not tipo:
+            return jsonify({'error': 'Tipo de equipo no encontrado'}), 404
+
+        prefix = (tipo.get('serial_prefix') or '').strip().upper()
+        if not prefix:
+            return jsonify({'error': 'Este tipo no tiene prefijo de serial configurado (asígnalo en Tipos de Equipos)'}), 400
+
+        patron = re.compile(rf'^{re.escape(prefix)}(\d+)$', re.IGNORECASE)
+        existentes = repo.get_seriales_by_prefix(prefix)
+        numeros = [int(m.group(1)) for s in existentes if (m := patron.match(s))]
+        ultimo = max(numeros) if numeros else 0
+
+        today = date.today().isoformat()
+        nuevos_equipos = []
+        for i in range(1, cantidad + 1):
+            num = ultimo + i
+            nuevos_equipos.append({
+                'nombre': 'Reserva',
+                'tipo_id': tipo_id,
+                'serial': f'{prefix}{num:04d}',
+                'estado': 'bueno',
+                'disponibilidad': 'Disponible',
+            })
+
+        creados = repo.create_equipos_bulk(nuevos_equipos)
+        if not creados:
+            return jsonify({'error': 'No se pudieron crear los equipos de reserva'}), 500
+
+        repo.create_hoja_vida_bulk([{
+            'equipo_id': eq['id'],
+            'tipo': 'adquisicion',
+            'titulo': 'Registro inicial',
+            'descripcion': 'Serial de reserva',
+            'fecha': today,
+            'responsable': session.get('username', 'Sistema'),
+        } for eq in creados if eq.get('id')])
+
+        return jsonify({
+            'ok': True,
+            'creados': len(creados),
+            'primer_serial': nuevos_equipos[0]['serial'],
+            'ultimo_serial': nuevos_equipos[-1]['serial'],
+        }), 201
+    except Exception as e:
+        return _server_error(e)
+
 
 @app.route('/api/tipos-equipos/<int:id>', methods=['PUT'])
 @require_api_login
@@ -1815,11 +1982,13 @@ def get_prestamos():
 
 @app.route('/api/prestamos/<int:id>', methods=['GET'])
 def get_prestamo(id):
-    """Público — usado por la página de firma."""
+    """Público — usado por la página de firma. Requiere firma_token válido."""
     try:
         loan = repo.get_prestamo(id)
         if loan is None:
-            return jsonify({'error': 'Préstamo no encontrado'}), 404
+            return _rechazo_publico()
+        if not _token_publico_valido(loan, _token_de_request()):
+            return _rechazo_publico()
         return jsonify(loan)
     except Exception as e:
         return _server_error(e)
@@ -1963,26 +2132,30 @@ def create_prestamo():
         if d['equipo_id'] in repo.get_active_masivo_equipo_ids():
             return jsonify({'error': 'El equipo ya está en un préstamo masivo activo'}), 400
 
+        firma_token = _generar_firma_token()
         result = repo.create_prestamo({
             'equipo_id': d['equipo_id'],
             'usuario_id': d['usuario_id'],
             'fecha_prestamo': d['fecha_prestamo'],
             'fecha_devolucion_esperada': d.get('fecha_devolucion_esperada') or None,
             'estado': 'solicitado',
-            'notas': d.get('notas', '')
+            'notas': d.get('notas', ''),
+            'firma_token': firma_token
         })
-        
+
         # Retornar el ID del nuevo préstamo
         # Con prefer=return=representation, Supabase retorna un array con el registro creado
         if isinstance(result, list) and len(result) > 0:
             new_loan = result[0]
             return jsonify({
                 'id': new_loan.get('id'),
+                'firma_token': firma_token,
                 'ok': True
             }), 201
         elif isinstance(result, dict) and 'id' in result:
             return jsonify({
                 'id': result.get('id'),
+                'firma_token': firma_token,
                 'ok': True
             }), 201
         else:
@@ -1993,12 +2166,16 @@ def create_prestamo():
 
 @app.route('/api/prestamos/<int:id>/upload-image', methods=['POST'])
 def upload_single_image(id):
-    """Upload a single image (minimal processing)"""
+    """Upload a single image (minimal processing). Público — requiere firma_token válido."""
     try:
+        token_estado = repo.get_prestamo_token_estado(id)
+        if not _token_publico_valido(token_estado, _token_de_request()):
+            return _rechazo_publico()
+
         imagen = request.files.get('imagen')
         numero = request.form.get('numero', '1')
         tipo_firma = request.form.get('tipo', 'inicial')
-        
+
         if not imagen:
             return jsonify({'error': 'No image provided'}), 400
         
@@ -2033,10 +2210,20 @@ def upload_single_image(id):
 
 @app.route('/api/prestamos/<int:id>/save-signature', methods=['POST'])
 def save_signature_complete(id):
-    """Save signature and update loan record"""
+    """Save signature and update loan record. Público — requiere firma_token válido."""
     try:
-        firma_file = request.files.get('firma')
+        token_estado = repo.get_prestamo_token_estado(id)
+        if not _token_publico_valido(token_estado, _token_de_request()):
+            return _rechazo_publico()
+
         tipo_firma = request.form.get('tipo', 'inicial')
+        estado_actual = token_estado.get('estado')
+        if tipo_firma == 'inicial' and estado_actual != 'solicitado':
+            return jsonify({'error': 'Este préstamo ya fue firmado. No se permite firmar de nuevo.'}), 403
+        if tipo_firma != 'inicial' and estado_actual != 'firmado':
+            return jsonify({'error': 'Este préstamo no está en condiciones de firmar la devolución.'}), 403
+
+        firma_file = request.files.get('firma')
         img1_url = request.form.get('img1_url')
         img2_url = request.form.get('img2_url')
         extra_img_urls = _parse_extra_img_urls(request.form.get('extra_img_urls'))
@@ -2044,7 +2231,7 @@ def save_signature_complete(id):
 
         if not firma_file or not img1_url or not img2_url:
             return jsonify({'error': 'Missing required data'}), 400
-        
+
         firma_content = firma_file.read()
         if not firma_content or len(firma_content) == 0:
             return jsonify({'error': 'Signature is empty'}), 400
@@ -2220,12 +2407,14 @@ def create_prestamo_masivo():
         if errors:
             return jsonify({'error': ' | '.join(errors)}), 400
 
+        firma_token = _generar_firma_token()
         result = repo.create_prestamo_masivo({
             'usuario_id': d['usuario_id'],
             'fecha_prestamo': d['fecha_prestamo'],
             'fecha_devolucion_esperada': d.get('fecha_devolucion_esperada') or None,
             'estado': 'activo',
-            'notas': d.get('notas', '')
+            'notas': d.get('notas', ''),
+            'firma_token': firma_token
         })
 
         if isinstance(result, list) and len(result) > 0:
@@ -2239,7 +2428,7 @@ def create_prestamo_masivo():
         repo.create_prestamo_masivo_items(
             [{'prestamo_masivo_id': new_id, 'equipo_id': eq_id} for eq_id in equipo_ids])
 
-        return jsonify({'id': new_id, 'ok': True}), 201
+        return jsonify({'id': new_id, 'firma_token': firma_token, 'ok': True}), 201
     except Exception as e:
         return _server_error(e)
 
@@ -2386,11 +2575,13 @@ def exportar_prestamo_masivo_pdf(id):
 
 @app.route('/api/prestamos/masivos/<int:id>/publico', methods=['GET'])
 def get_prestamo_masivo_publico(id):
-    """Público — usado por la página de firma para masivos."""
+    """Público — usado por la página de firma para masivos. Requiere firma_token válido."""
     try:
         masivo = repo.get_prestamo_masivo_by_id(id)
         if masivo is None:
-            return jsonify({'error': 'Préstamo masivo no encontrado'}), 404
+            return _rechazo_publico()
+        if not _token_publico_valido(masivo, _token_de_request()):
+            return _rechazo_publico()
         usuario = repo.get_usuario(masivo.get('usuario_id'))
         masivo['usuario_nombre'] = usuario.get('nombre', 'Usuario desconocido') if usuario else 'Usuario desconocido'
         items = repo.get_prestamo_masivo_items(id)
@@ -2410,8 +2601,12 @@ def get_prestamo_masivo_publico(id):
 
 @app.route('/api/prestamos/masivos/<int:id>/upload-image', methods=['POST'])
 def upload_masivo_image(id):
-    """Upload de imagen para firma de masivo — público."""
+    """Upload de imagen para firma de masivo — público. Requiere firma_token válido."""
     try:
+        token_estado = repo.get_prestamo_masivo_token_estado(id)
+        if not _token_publico_valido(token_estado, _token_de_request()):
+            return _rechazo_publico()
+
         imagen = request.files.get('imagen')
         numero = request.form.get('numero', '1')
         tipo_firma = request.form.get('tipo', 'inicial')
@@ -2433,13 +2628,23 @@ def upload_masivo_image(id):
 
 @app.route('/api/prestamos/masivos/<int:id>/save-signature', methods=['POST'])
 def save_masivo_signature(id):
-    """Guarda firma del responsable en un préstamo masivo — público."""
+    """Guarda firma del responsable en un préstamo masivo — público. Requiere firma_token válido."""
     try:
+        token_estado = repo.get_prestamo_masivo_token_estado(id)
+        if not _token_publico_valido(token_estado, _token_de_request()):
+            return _rechazo_publico()
+
+        tipo_firma = request.form.get('tipo', 'inicial')
+        estado_actual = token_estado.get('estado')
+        if tipo_firma == 'inicial' and estado_actual != 'activo':
+            return jsonify({'error': 'Este préstamo ya fue firmado. No se permite firmar de nuevo.'}), 403
+        if tipo_firma == 'devolucion' and estado_actual != 'firmado':
+            return jsonify({'error': 'Este préstamo no está en condiciones de firmar la devolución.'}), 403
+
         firma_file = request.files.get('firma')
         img1_url = request.form.get('img1_url')
         img2_url = request.form.get('img2_url')
         extra_img_urls = _parse_extra_img_urls(request.form.get('extra_img_urls'))
-        tipo_firma = request.form.get('tipo', 'inicial')
         terminos_aceptados = request.form.get('terminos_aceptados', 'false').lower() == 'true'
         if not firma_file or not img1_url or not img2_url:
             return jsonify({'error': 'Missing required data'}), 400
@@ -2805,42 +3010,55 @@ def health():
 @app.route('/api/equipos/<int:id>/historial-responsables', methods=['GET'])
 @require_api_login
 def get_historial_responsables(id):
-    """Obtener historial de cambios de responsable de un equipo"""
+    """Historial de responsables de un equipo.
+
+    Fuente de verdad: asignaciones_equipos (todas las filas del equipo, cualquier
+    estado). hoja_vida con tipo 'cambio_responsable' se complementa aparte porque
+    viene de un camino alterno (endpoint /cambiar-responsable) que no crea filas
+    en asignaciones_equipos.
+    """
     try:
         equipo = repo.get_equipo(id)
         if not equipo:
             return jsonify({'error': 'Equipo no encontrado'}), 404
 
-        hvs = repo.get_hoja_vida_by_equipo(id)
-        hvs = [hv for hv in hvs if hv.get('tipo') == 'cambio_responsable']
+        asignaciones = repo.get_asignaciones_by_equipo(id)
+        usuarios_map = repo.get_usuarios_by_ids([a.get('usuario_id') for a in asignaciones if isinstance(a, dict)])
 
         historial = []
-
-        if equipo.get('usuario_id'):
-            usr = repo.get_usuario(equipo['usuario_id'])
-            usuario_actual = usr['nombre'] if usr else 'Desconocido'
-            fecha_asignacion = equipo.get('fecha_asignacion')
-            if not fecha_asignacion:
-                fecha_asignacion = date.today().isoformat()
+        for a in asignaciones:
+            if not isinstance(a, dict):
+                continue
+            usr = usuarios_map.get(a.get('usuario_id'))
+            nombre = usr.get('nombre', 'Desconocido') if usr else 'Desconocido'
+            es_actual = a.get('estado') == 'abierta' and a.get('usuario_id') == equipo.get('usuario_id')
+            notas = a.get('notas_entrada') or a.get('notas_salida') or ''
             historial.append({
-                'fecha': fecha_asignacion,
-                'responsable': usuario_actual,
-                'usuario_id': equipo.get('usuario_id'),
-                'estado': 'actual',
-                'notas': 'Responsable actual'
+                'fecha': a.get('fecha_asignacion'),
+                'responsable': nombre,
+                'usuario_id': a.get('usuario_id'),
+                'estado': 'actual' if es_actual else 'historico',
+                'notas': notas or ('Responsable actual' if es_actual else '')
             })
-        
-        # Eventos históricos - validar que hvs sea lista
-        if isinstance(hvs, list) and hvs:
+
+        # Complemento: eventos del camino alterno /cambiar-responsable, que no
+        # pasan por asignaciones_equipos y por tanto no quedarían arriba. Ahí
+        # 'titulo' ya trae el texto "X → Y" (responsable real); 'responsable' en
+        # hoja_vida es el usuario STAFF que hizo el cambio, no el responsable del
+        # equipo, así que no se usa para ese campo.
+        hvs = repo.get_hoja_vida_by_equipo(id)
+        if isinstance(hvs, list):
             for hv in hvs:
-                if isinstance(hv, dict):
+                if isinstance(hv, dict) and hv.get('tipo') == 'cambio_responsable':
                     historial.append({
                         'fecha': hv.get('fecha'),
-                        'responsable': hv.get('responsable', 'Desconocido'),
+                        'responsable': hv.get('titulo', 'Desconocido'),
                         'estado': 'historico',
                         'notas': hv.get('descripcion', '')
                     })
-        
+
+        historial.sort(key=lambda h: h.get('fecha') or '', reverse=True)
+
         return jsonify(historial), 200
     except Exception as e:
         return _server_error(e)
@@ -2956,7 +3174,7 @@ def cambiar_responsable(id):
     except Exception as e:
         return _server_error(e)
 
-# ========== APLICATIVOS Y PAGOS ==========
+# ========== APLICATIVOS ==========
 @app.route('/api/aplicativos', methods=['GET'])
 @require_api_login
 def get_aplicativos():
@@ -3005,6 +3223,7 @@ def create_aplicativo():
             'fecha_caducidad': d.get('fecha_caducidad'),
             'periodicidad': d['periodicidad'],
             'tarjeta': d['tarjeta'],
+            'monto': d.get('monto'),
             'estado': 'activo'
         })
         
@@ -3049,6 +3268,7 @@ def update_aplicativo(id):
             'fecha_caducidad': d.get('fecha_caducidad', app_exist.get('fecha_caducidad')),
             'periodicidad': d.get('periodicidad', app_exist.get('periodicidad')),
             'tarjeta': d.get('tarjeta', app_exist.get('tarjeta')),
+            'monto': d.get('monto', app_exist.get('monto')),
             'estado': d.get('estado', app_exist.get('estado', 'activo'))
         }
 
@@ -3066,69 +3286,6 @@ def update_aplicativo(id):
 def delete_aplicativo(id):
     try:
         repo.delete_aplicativo(id)
-        return jsonify({'ok': True})
-    except Exception as e:
-        return _server_error(e)
-
-# ════════════════════════════════════════════════════════════════
-# HISTORIAL DE PAGOS DE APLICATIVOS
-# ════════════════════════════════════════════════════════════════
-
-@app.route('/api/aplicativos/<int:aplicativo_id>/pagos', methods=['GET'])
-@require_api_login
-def get_pagos_aplicativo(aplicativo_id):
-    """Obtener historial de pagos de un aplicativo"""
-    try:
-        return jsonify(repo.get_pagos_by_aplicativo(aplicativo_id)), 200
-    except Exception as e:
-        return _server_error(e)
-
-@app.route('/api/aplicativos/<int:aplicativo_id>/pagos', methods=['POST'])
-@require_api_login
-def add_pago_aplicativo(aplicativo_id):
-    """Agregar un pago al historial de un aplicativo"""
-    try:
-        d = request.json
-        if not d:
-            return jsonify({'error': 'Datos JSON requeridos'}), 400
-        
-        app_data = repo.get_aplicativo(aplicativo_id)
-        if not app_data:
-            return jsonify({'error': 'Aplicativo no encontrado'}), 404
-
-        fecha_pago = d.get('fecha_pago', date.today().isoformat())
-        fecha_caducidad = d.get('fecha_caducidad') or app_data.get('fecha_caducidad', date.today().isoformat())
-
-        result = repo.create_pago_aplicativo({
-            'aplicativo_id': aplicativo_id,
-            'fecha_pago': fecha_pago,
-            'fecha_caducidad': fecha_caducidad,
-            'monto': d.get('monto', 0),
-            'metodo_pago': d.get('metodo_pago', app_data.get('tarjeta', ''))
-        })
-
-        if isinstance(result, dict) and result.get('error'):
-            return jsonify({'error': f"Error: {result.get('error')}"}), 500
-
-        repo.update_aplicativo(aplicativo_id, {
-            'fecha_pago': fecha_pago,
-            'fecha_caducidad': fecha_caducidad
-        })
-        
-        if isinstance(result, list) and len(result) > 0:
-            return jsonify({'id': result[0].get('id'), 'ok': True}), 201
-        elif isinstance(result, dict) and 'id' in result:
-            return jsonify({'id': result.get('id'), 'ok': True}), 201
-        else:
-            return jsonify({'ok': True}), 201
-    except Exception as e:
-        return _server_error(e)
-
-@app.route('/api/pagos-aplicativos/<int:pago_id>', methods=['DELETE'])
-@require_api_login
-def delete_pago_aplicativo_route(pago_id):
-    try:
-        repo.delete_pago_aplicativo(pago_id)
         return jsonify({'ok': True})
     except Exception as e:
         return _server_error(e)
@@ -3745,13 +3902,15 @@ def create_asignacion_equipo():
         estado_equipo = d.get('estado_equipo', 'bueno')
         notas = d.get('notas', '').strip()
 
+        firma_token = _generar_firma_token()
         asig_data = {
             'equipo_id': equipo_id,
             'usuario_id': usuario_id,
             'fecha_asignacion': datetime.now().isoformat(),
             'estado_equipo_entrada': estado_equipo,
             'notas_entrada': notas,
-            'estado': 'abierta'
+            'estado': 'abierta',
+            'firma_token': firma_token
         }
 
         result = repo.create_asignacion(asig_data)
@@ -3785,6 +3944,7 @@ def create_asignacion_equipo():
         
         return jsonify({
             'id': asignacion_id,
+            'firma_token': firma_token,
             'ok': True,
             'message': 'Asignación creada. Proceda con firma de entrada.'
         }), 201
@@ -3998,16 +4158,43 @@ def reassign_asignacion(id):
         if nuevo_usuario.get('estado') != 'activo':
             return jsonify({'error': 'El nuevo usuario debe estar activo'}), 400
 
-        update_result = repo.update_asignacion(id, {
-            'usuario_id': nuevo_usuario_id,
-            'estado': 'abierta',
-            'fecha_asignacion': datetime.now().isoformat()
-        })
+        equipo_id_check = asig.get('equipo_id')
+        activas = repo.get_asignaciones_activas_by_equipo(equipo_id_check) if equipo_id_check else []
+        if activas:
+            # Click duplicado: ya existe una asignación abierta reciente para este
+            # equipo y usuario (p.ej. doble clic en "Reasignar"). Responder idempotente
+            # en vez de crear una segunda fila.
+            cinco_segundos_atras = (datetime.now() - timedelta(seconds=5)).isoformat()
+            dup = activas[0]
+            if (dup.get('usuario_id') == nuevo_usuario_id
+                    and dup.get('fecha_asignacion', '') > cinco_segundos_atras):
+                return jsonify({
+                    'ok': True,
+                    'message': 'Reasignación ya existe (posible click duplicado)'
+                }), 200
+            return jsonify({'error': 'Este equipo ya tiene una asignación abierta'}), 400
 
-        if isinstance(update_result, dict) and update_result.get('error'):
-            return jsonify({'error': f'Error al actualizar asignación: {update_result.get("error")}'}), 500
+        # Resolver el responsable anterior ANTES de crear la fila nueva: la fila vieja
+        # ya quedó 'desasignada' apuntando a él y no se debe mutar (es historial real).
+        anterior_usuario_id = asig.get('usuario_id')
+        anterior_usuario = repo.get_usuario(anterior_usuario_id) if anterior_usuario_id else None
+        anterior_usuario_nombre = anterior_usuario.get('nombre', 'Desconocido') if anterior_usuario else 'Desconocido'
 
         equipo_id = asig.get('equipo_id')
+
+        nueva_asig_data = {
+            'equipo_id': equipo_id,
+            'usuario_id': nuevo_usuario_id,
+            'fecha_asignacion': datetime.now().isoformat(),
+            'estado_equipo_entrada': asig.get('estado_equipo_salida') or asig.get('estado_equipo_entrada') or 'bueno',
+            'notas_entrada': '',
+            'estado': 'abierta'
+        }
+        create_result = repo.create_asignacion(nueva_asig_data)
+
+        if isinstance(create_result, dict) and create_result.get('error'):
+            return jsonify({'error': f'Error al crear nueva asignación: {create_result.get("error")}'}), 500
+
         if equipo_id:
             equipo_update = repo.update_equipo(equipo_id, {'usuario_id': nuevo_usuario_id})
 
@@ -4019,7 +4206,7 @@ def reassign_asignacion(id):
                 'equipo_id': equipo_id,
                 'tipo': 'reasignacion',
                 'titulo': f'Reasignado a {nuevo_usuario_nombre}',
-                'descripcion': f'Equipo reasignado a {nuevo_usuario_nombre}.',
+                'descripcion': f'Reasignado de {anterior_usuario_nombre} a {nuevo_usuario_nombre}.',
                 'fecha': date.today().isoformat(),
                 'responsable': session.get('username', 'Sistema')
             })
@@ -4080,11 +4267,13 @@ def unassign_asignacion(id):
 
 @app.route('/api/asignaciones-equipos/<int:id>/publico', methods=['GET'])
 def get_asignacion_publico(id):
-    """Obtener datos de asignacion para pagina de firma publica"""
+    """Obtener datos de asignacion para pagina de firma publica. Requiere firma_token válido."""
     try:
         asig = repo.get_asignacion_raw(id)
         if not asig:
-            return jsonify({'error': 'Asignacion no encontrada'}), 404
+            return _rechazo_publico()
+        if not _token_publico_valido(asig, _token_de_request()):
+            return _rechazo_publico()
 
         equipo_id = asig.get('equipo_id')
         equipo_data = {}
@@ -4134,18 +4323,20 @@ def get_asignacion_publico(id):
 
 @app.route('/api/asignaciones-equipos/<int:id>/save-signature-public', methods=['POST'])
 def save_asignacion_signature_public(id):
-    """Guardar firma de asignacion desde link publico (máximo 1 intento)"""
+    """Guardar firma de asignacion desde link publico (máximo 1 intento). Requiere firma_token válido."""
     try:
         firma_file = request.files.get('firma')
         tipo_firma = request.form.get('tipo', 'entrada')
         politica_aceptada = request.form.get('politica_aceptada', 'false').lower() == 'true'
-        
+
         if not firma_file:
             return jsonify({'error': 'Missing signature'}), 400
-        
+
         asig = repo.get_asignacion_raw(id)
         if not asig:
-            return jsonify({'error': 'Asignacion no encontrada'}), 404
+            return _rechazo_publico()
+        if not _token_publico_valido(asig, _token_de_request()):
+            return _rechazo_publico()
 
         # Validar que solo se puede firmar 1 vez por tipo
         if tipo_firma == 'entrada' and asig.get('firma_entrada_url'):

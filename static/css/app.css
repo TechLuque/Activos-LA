@@ -320,8 +320,10 @@ tbody tr:hover td{background:var(--surface2);color:var(--text)}
 .bs-completado{background:var(--green-soft);color:var(--green)}.bs-completado::before{background:var(--green)}
 .bs-en_proceso{background:var(--amber-soft);color:var(--amber)}.bs-en_proceso::before{background:var(--amber)}
 .bs-pendiente{background:var(--blue-soft);color:var(--blue)}.bs-pendiente::before{background:var(--blue)}
+.bs-cancelado{background:var(--surface3);color:var(--text3)}.bs-cancelado::before{background:var(--text3)}
 .bs-preventivo{background:var(--blue-soft);color:var(--blue)}.bs-preventivo::before{background:var(--blue)}
 .bs-correctivo{background:var(--orange-soft);color:var(--orange)}.bs-correctivo::before{background:var(--orange)}
+.bs-inspección{background:var(--teal-soft);color:var(--teal)}.bs-inspección::before{background:var(--teal)}
 .bs-vencido{background:var(--red-soft);color:var(--red)}.bs-vencido::before{background:var(--red)}
 
 /* ═══════════════ BUTTONS ══════════════ */
@@ -345,6 +347,10 @@ tbody tr:hover td{background:var(--surface2);color:var(--text)}
 .btn-xs{padding:4px 9px;font-size:11px;border-radius:var(--radius-xs)}
 .btn-icon{padding:7px;border-radius:var(--radius-xs);font-size:14px}
 .act-cell{display:flex;gap:5px;align-items:center}
+
+/* ═══════════════ ICONOS SVG (sprite) ══════════════ */
+.icon{width:16px;height:16px;display:inline-block;vertical-align:middle;flex-shrink:0;stroke:currentColor}
+.icon-flip{transform:scaleX(-1)}
 
 /* ═══════════════ FILTERS CARD ══════════════ */
 .tbl-toolbar{
@@ -447,6 +453,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover{opacity:1}
 .hv-reparacion::before{background:var(--red)}
 .hv-proceso::before{background:var(--teal)}
 .hv-otro::before{background:var(--violet)}
+.hv-mant-preventivo::before{background:var(--blue)}
+.hv-mant-correctivo::before{background:var(--orange)}
 .hv-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px}
 .hv-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .hv-card h4{font-size:13px;font-weight:600;color:var(--text)}

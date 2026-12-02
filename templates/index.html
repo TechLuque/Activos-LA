@@ -17,6 +17,73 @@
 </head>
 <body>
 
+<!-- ═══════════════════ SPRITE DE ICONOS ═══════════════════ -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="icon-ver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>
+  </symbol>
+  <symbol id="icon-editar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+  </symbol>
+  <symbol id="icon-eliminar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
+  </symbol>
+  <symbol id="icon-agregar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+  </symbol>
+  <symbol id="icon-cerrar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+  </symbol>
+  <symbol id="icon-exportar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>
+  </symbol>
+  <symbol id="icon-imprimir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>
+  </symbol>
+  <symbol id="icon-buscar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  </symbol>
+  <symbol id="icon-filtro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 4h18l-7 9v6l-4 2v-8z"/>
+  </symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="20 6 9 17 4 12"/>
+  </symbol>
+  <symbol id="icon-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>
+  </symbol>
+  <symbol id="icon-firma" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 16c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0 3 2 4.5 0"/>
+  </symbol>
+  <symbol id="icon-subir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 21V9"/><path d="M7 14l5-5 5 5"/><path d="M5 3h14"/>
+  </symbol>
+  <symbol id="icon-candado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+  </symbol>
+  <symbol id="icon-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+  </symbol>
+  <symbol id="icon-advertencia" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+  </symbol>
+  <symbol id="icon-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+  </symbol>
+  <symbol id="icon-copiar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+  </symbol>
+  <symbol id="icon-escanear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/>
+  </symbol>
+  <symbol id="icon-enlace" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 17H7a5 5 0 0 1 0-10h2"/><path d="M15 7h2a5 5 0 0 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/>
+  </symbol>
+  <symbol id="icon-devolver" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 10h10a5 5 0 0 1 5 5v3"/><polyline points="8 15 3 10 8 5"/>
+  </symbol>
+</svg>
+
 <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
 <aside class="sidebar">
   <div class="sb-brand">
@@ -89,7 +156,7 @@
         <div class="nav-icon">⚙️</div> Tipos de Equipos
       </button>
       <button class="nav-btn" onclick="nav('admin-roles')">
-        <div class="nav-icon">🔐</div> Roles
+        <div class="nav-icon"><svg class="icon icon-candado"><use href="#icon-candado"/></svg></div> Roles
       </button>
       <button class="nav-btn" onclick="nav('etiquetas')">
         <div class="nav-icon">🏷️</div> Etiquetas
@@ -111,7 +178,7 @@
       <h1 id="pgTitle">Panel de control</h1>
       <p id="pgDate"></p>
     </div>
-    <button class="scan-btn" onclick="openScanner()" title="Escanear equipo">📷</button>
+    <button class="scan-btn" onclick="openScanner()" title="Escanear equipo"><svg class="icon icon-escanear"><use href="#icon-escanear"/></svg></button>
     <button class="scan-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar tema">🌙</button>
     <div class="user-pill" onclick="toggleUserMenu()" style="cursor:pointer;position:relative">
       <div class="user-av">A</div>
@@ -192,8 +259,8 @@
             </div>
             <div class="card-body" id="kpiList"></div>
             <div style="padding:0 16px 16px;display:flex;gap:8px">
-              <button class="btn btn-ghost" style="flex:1;justify-content:center;font-size:12px" onclick="nav('prestamos')">Préstamos →</button>
-              <button class="btn btn-ghost" style="flex:1;justify-content:center;font-size:12px" onclick="nav('mantenimientos')">Mantenimientos →</button>
+              <button class="btn btn-ghost" style="flex:1;justify-content:center;font-size:12px" onclick="nav('prestamos')">Préstamos <svg class="icon icon-flecha"><use href="#icon-flecha"/></svg></button>
+              <button class="btn btn-ghost" style="flex:1;justify-content:center;font-size:12px" onclick="nav('mantenimientos')">Mantenimientos <svg class="icon icon-flecha"><use href="#icon-flecha"/></svg></button>
             </div>
           </div>
         </div>
@@ -204,17 +271,17 @@
     <section class="page" id="page-equipos">
       <div class="pg-header">
         <div class="pg-heading"><h2>Equipos</h2><p>Gestiona todos los activos de la empresa</p></div>
-        <button class="btn btn-primary" onclick="openEqModal()">+ Nuevo equipo</button>
+        <button class="btn btn-primary" onclick="openEqModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo equipo</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchEq" type="text" placeholder="Nombre, serial, marca…" oninput="db('eq',()=>{currentPage['eq']=1;renderEq()})">
           </div>
           <div class="filter-field"><label>📦 Tipo</label>
@@ -251,9 +318,9 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearEqFilters()" title="Limpiar filtros">✕ Limpiar</button>
-          <button class="btn btn-ghost btn-sm" id="btnClearEqSel" onclick="clearEqSelection()" title="Quitar la selección actual" style="display:none">✕ Quitar selección</button>
-          <button class="btn btn-ghost btn-sm" id="btnExportEq" onclick="exportarEquiposPDF()" title="Exporta a PDF los equipos seleccionados, o todos los que cumplen los filtros si no hay ninguno tildado">⬇ Exportar PDF</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearEqFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
+          <button class="btn btn-ghost btn-sm" id="btnClearEqSel" onclick="clearEqSelection()" title="Quitar la selección actual" style="display:none"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Quitar selección</button>
+          <button class="btn btn-ghost btn-sm" id="btnExportEq" onclick="exportarEquiposPDF()" title="Exporta a PDF los equipos seleccionados, o todos los que cumplen los filtros si no hay ninguno tildado"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Exportar PDF</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageEq" onchange="updateItemsPerPage('eq');renderEq()" class="per-page-select">
@@ -282,17 +349,17 @@
     <section class="page" id="page-mantenimientos">
       <div class="pg-header">
         <div class="pg-heading"><h2>Mantenimientos</h2><p>Preventivos y correctivos vinculados a cada equipo</p></div>
-        <button class="btn btn-primary" onclick="openMantModal()">+ Nuevo mantenimiento</button>
+        <button class="btn btn-primary" onclick="openMantModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo mantenimiento</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchMant" type="text" placeholder="Buscar equipo, técnico, descripción…" oninput="db('mant',()=>{currentPage['mant']=1;renderMant()})">
           </div>
           <div class="filter-field"><label>💻 Equipo</label>
@@ -303,7 +370,7 @@
           <div class="filter-field"><label>📦 Tipo</label>
             <select id="ftMantTipo" onchange="currentPage['mant']=1;renderMant()">
               <option value="">Todos los tipos</option>
-              <option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option>
+              <option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option><option value="inspección">Inspección</option>
             </select>
           </div>
           <div class="filter-field"><label>🔘 Estado</label>
@@ -312,11 +379,12 @@
               <option value="completado">Completado</option>
               <option value="en_proceso">En proceso</option>
               <option value="pendiente">Pendiente</option>
+              <option value="cancelado">Cancelado</option>
             </select>
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearMantFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearMantFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageMant" onchange="updateItemsPerPage('mant');renderMant()" class="per-page-select">
@@ -343,17 +411,17 @@
     <section class="page" id="page-licencias">
       <div class="pg-header">
         <div class="pg-heading"><h2>Licencias</h2><p>Gestión de licencias de software y hardware</p></div>
-        <button class="btn btn-primary" onclick="openLicenseModal()">+ Nueva licencia</button>
+        <button class="btn btn-primary" onclick="openLicenseModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva licencia</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchLicense" type="text" placeholder="Buscar nombre, proveedor…" oninput="db('lic',()=>{currentPage['license']=1;renderLicenses()})">
           </div>
           <div class="filter-field"><label>📦 Tipo</label>
@@ -381,7 +449,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearLicenseFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearLicenseFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageLicense" onchange="updateItemsPerPage('license');renderLicenses()" class="per-page-select">
@@ -408,17 +476,17 @@
     <section class="page" id="page-aplicativos">
       <div class="pg-header">
         <div class="pg-heading"><h2>Aplicativos</h2><p>Gestión de suscripciones y pagos periódicos</p></div>
-        <button class="btn btn-primary" onclick="openAplicativoModal()">+ Nuevo Aplicativo</button>
+        <button class="btn btn-primary" onclick="openAplicativoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo Aplicativo</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchAplicativo" type="text" placeholder="Buscar nombre…" oninput="db('app',()=>{currentPage['aplicativo']=1;renderAplicativos()})">
           </div>
           <div class="filter-field"><label>🔁 Periodicidad</label>
@@ -441,7 +509,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearAplicativoFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAplicativoFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageAplicativo" onchange="updateItemsPerPage('aplicativo');renderAplicativos()" class="per-page-select">
@@ -459,7 +527,7 @@
       </div>
       <div class="tbl-wrap">
         <table><thead><tr>
-          <th>Nombre</th><th>Próximo Pago</th><th>Caducidad</th><th>Periodicidad</th><th>Tarjeta</th><th>Estado</th><th>Acciones</th>
+          <th>Nombre</th><th>Próximo Pago</th><th>Caducidad</th><th>Periodicidad</th><th>Tarjeta</th><th>Monto</th><th>Estado</th><th>Acciones</th>
         </tr></thead><tbody id="aplicativoTbody"></tbody></table>
       </div>
     </section>
@@ -468,17 +536,17 @@
     <section class="page" id="page-celulares">
       <div class="pg-header">
         <div class="pg-heading"><h2>Celulares</h2><p>Gestión de dispositivos móviles</p></div>
-        <button class="btn btn-primary" onclick="openCelularModal()">+ Nuevo Celular</button>
+        <button class="btn btn-primary" onclick="openCelularModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo Celular</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchCelular" type="text" placeholder="Buscar nombre, marca, IMEI…" oninput="db('cel',()=>{currentPage['celular']=1;renderCelulares()})">
           </div>
           <div class="filter-field"><label>🏷️ Marca</label>
@@ -497,7 +565,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearCelularFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearCelularFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageCelular" onchange="updateItemsPerPage('celular');renderCelulares()" class="per-page-select">
@@ -524,17 +592,17 @@
     <section class="page" id="page-simcards">
       <div class="pg-header">
         <div class="pg-heading"><h2>SIM Cards</h2><p>Gestión de tarjetas SIM</p></div>
-        <button class="btn btn-primary" onclick="openSimcardModal()">+ Nueva SIM Card</button>
+        <button class="btn btn-primary" onclick="openSimcardModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva SIM Card</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchSimcard" type="text" placeholder="Buscar número, operador…" oninput="db('sim',()=>{currentPage['simcard']=1;renderSimcards()})">
           </div>
           <div class="filter-field"><label>📱 IMEI</label>
@@ -561,7 +629,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearSimcardFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearSimcardFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageSimcard" onchange="updateItemsPerPage('simcard');renderSimcards()" class="per-page-select">
@@ -588,17 +656,17 @@
     <section class="page" id="page-usuarios">
       <div class="pg-header">
         <div class="pg-heading"><h2>Responsables</h2><p>Usuarios que pueden recibir equipos</p></div>
-        <button class="btn btn-primary" onclick="openUsrModal()">+ Nuevo responsable</button>
+        <button class="btn btn-primary" onclick="openUsrModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo responsable</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchUsr" type="text" placeholder="Buscar nombre, email…" oninput="db('usu',()=>{currentPage['usu']=1;renderUsr()})">
           </div>
           <div class="filter-field"><label>🏢 Departamento</label>
@@ -613,7 +681,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearUsrFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearUsrFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageUsr" onchange="updateItemsPerPage('usu');renderUsr()" class="per-page-select">
@@ -640,16 +708,16 @@
     <section class="page" id="page-entregalibro">
       <div class="pg-header">
         <div class="pg-heading"><h2>Entrega de Libro</h2><p>Registro de persona con firma y foto de evidencia</p></div>
-        <button class="btn btn-primary" onclick="openEntregaModal()">+ Nuevo registro</button>
+        <button class="btn btn-primary" onclick="openEntregaModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo registro</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchEntrega" type="text" placeholder="Buscar nombre, identificación, correo…" oninput="currentPage['entrega']=1;renderEntregas()">
           </div>
         </div>
@@ -680,17 +748,17 @@
     <section class="page" id="page-asignaciones">
       <div class="pg-header">
         <div class="pg-heading"><h2>Asignaciones de Equipos</h2><p>Control de entrada/salida con firma digital</p></div>
-        <button class="btn btn-primary" onclick="openAsignacionModal()">+ Nueva asignación</button>
+        <button class="btn btn-primary" onclick="openAsignacionModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva asignación</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchAsig" type="text" placeholder="Buscar equipo, persona, serial, departamento…" oninput="db('asig',()=>{currentPage['asignaciones']=1;renderAsignaciones()})">
           </div>
           <div class="filter-field"><label>👤 Responsable</label>
@@ -710,7 +778,7 @@
               <option value="cerrada">Cerrada</option>
             </select>
           </div>
-          <div class="filter-field"><label>✍️ Firma</label>
+          <div class="filter-field"><label><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma</label>
             <select id="ftAsigFirmaValue" onchange="currentPage['asignaciones']=1;renderAsignaciones()">
               <option value="">Toda firma</option>
               <option value="pendiente">Pendiente</option>
@@ -729,7 +797,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearAsigFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAsigFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageAsig" onchange="updateItemsPerPage('asignaciones');renderAsignaciones()" class="per-page-select">
@@ -758,19 +826,19 @@
       <div class="pg-header">
         <div class="pg-heading"><h2>Préstamos</h2><p>Control de equipos asignados y en uso</p></div>
         <div style="display:flex;gap:8px">
-          <button class="btn btn-primary" onclick="openLoanModal()">+ Nuevo préstamo</button>
-          <button class="btn btn-secondary" onclick="openLoanMasivoModal()">+ Préstamo masivo</button>
+          <button class="btn btn-primary" onclick="openLoanModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo préstamo</button>
+          <button class="btn btn-secondary" onclick="openLoanMasivoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Préstamo masivo</button>
         </div>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchLoan" type="text" placeholder="Buscar equipo, responsable, departamento…" oninput="db('loan',()=>{currentPage['loan']=1;renderLoan()})">
           </div>
           <div class="filter-field"><label>🔘 Estado</label>
@@ -798,7 +866,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" id="btClearLoanFilter" onclick="clearLoanFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" id="btClearLoanFilter" onclick="clearLoanFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
           <div class="per-page-group">
             <label>Mostrar:</label>
             <select id="itemsPerPageLoan" onchange="updateItemsPerPage('loan');renderLoan()" class="per-page-select">
@@ -838,7 +906,7 @@
           <div id="calUpcoming"></div>
         </div>
         <div>
-          <div class="card-title" style="margin-bottom:14px">⚠️ Vencidos / En proceso</div>
+          <div class="card-title" style="margin-bottom:14px"><svg class="icon icon-advertencia"><use href="#icon-advertencia"/></svg> Vencidos / En proceso</div>
           <div id="calOverdue"></div>
         </div>
       </div>
@@ -869,7 +937,7 @@
       <div class="card-title" style="margin-bottom:10px">📄 Documentos generados</div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
@@ -880,7 +948,7 @@
           </div>
         </div>
         <div class="filters-actions">
-          <button class="btn btn-ghost btn-sm" onclick="clearDocFilters()" title="Limpiar filtros">✕ Limpiar</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearDocFilters()" title="Limpiar filtros"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Limpiar</button>
         </div>
         </div></div>
       </div>
@@ -899,17 +967,17 @@
     <section class="page" id="page-admin-tipos">
       <div class="pg-header">
         <div class="pg-heading"><h2>Tipos de Equipos</h2><p>Gestiona las categorías de equipos disponibles</p></div>
-        <button class="btn btn-primary" onclick="openTipoModal()">+ Nuevo tipo</button>
+        <button class="btn btn-primary" onclick="openTipoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo tipo</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchTipo" type="text" placeholder="Buscar tipo…" oninput="currentPage['tipos']=1;renderTipos()">
           </div>
         </div>
@@ -940,17 +1008,17 @@
     <section class="page" id="page-admin-roles">
       <div class="pg-header">
         <div class="pg-heading"><h2>Roles de Empresa</h2><p>Define los roles y permisos de los usuarios</p></div>
-        <button class="btn btn-primary" onclick="openRolModal()">+ Nuevo rol</button>
+        <button class="btn btn-primary" onclick="openRolModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo rol</button>
       </div>
       <div class="tbl-toolbar">
         <button class="filters-card-head" onclick="toggleFiltersPanel(this)" aria-expanded="true">
-          <span class="filters-card-head-label">🔽 Filtros</span>
+          <span class="filters-card-head-label"><svg class="icon icon-filtro"><use href="#icon-filtro"/></svg> Filtros</span>
           <span class="filters-toggle-icon">▾</span>
         </button>
         <div class="filters-body"><div class="filters-body-inner">
           
         <div class="filter-row">
-          <div class="filter-field"><label>🔍 Buscar</label>
+          <div class="filter-field"><label><svg class="icon icon-buscar"><use href="#icon-buscar"/></svg> Buscar</label>
             <input id="srchRol" type="text" placeholder="Buscar rol…" oninput="currentPage['roles']=1;renderRoles()">
           </div>
         </div>
@@ -977,10 +1045,19 @@
       </div>
 
       <div class="pg-header" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--border)">
+        <div class="pg-heading"><h2>Usuarios con acceso al sistema</h2><p>Solo las personas listadas aquí pueden iniciar sesión. El resto de responsables en "Responsables" solo reciben equipos.</p></div>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr>
+          <th>Nombre</th><th>Email</th><th>Rol</th><th>Área de acceso</th><th>Departamento</th>
+        </tr></thead><tbody id="usuariosAccesoTbody"></tbody></table>
+      </div>
+
+      <div class="pg-header" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--border)">
         <div class="pg-heading"><h2>Áreas de acceso y permisos</h2><p>El administrador siempre ve y modifica todo. Define aquí qué módulos puede ver cada área de acceso restringida (ej. "finanzas") para luego asignársela a un responsable.</p></div>
       </div>
       <div class="filter-row" style="margin-bottom:20px">
-        <div class="filter-field"><label>➕ Nueva área de acceso</label>
+        <div class="filter-field"><label><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva área de acceso</label>
           <input id="nuevaAreaInput" type="text" placeholder="Ej: contabilidad" onkeydown="if(event.key==='Enter'){event.preventDefault();crearAreaAcceso();}">
         </div>
         <button class="btn btn-primary" style="align-self:flex-end" onclick="crearAreaAcceso()">Crear área</button>
@@ -993,8 +1070,9 @@
       <div class="pg-header">
         <div class="pg-heading"><h2>Etiquetas de Activos</h2><p>Barcode + serial · mínimo espacio</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost" onclick="printEtiquetas()">🖨️ Imprimir página</button>
-          <button class="btn btn-primary" onclick="printAllEtiquetas()">🖨️ Imprimir todo</button>
+          <button class="btn btn-ghost" onclick="openGenerarReservaModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Generar reserva</button>
+          <button class="btn btn-ghost" onclick="printEtiquetas()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir página</button>
+          <button class="btn btn-primary" onclick="printAllEtiquetas()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir todo</button>
         </div>
       </div>
       <!-- Config logo empresa -->
@@ -1003,7 +1081,7 @@
         <input type="url" id="labelLogoUrl" placeholder="https://... (URL de imagen)" oninput="updateLabelLogoPreview()">
         <img id="labelLogoPreview" class="label-logo-preview" alt="preview">
         <button class="btn btn-ghost btn-sm" onclick="saveLabelLogo()">Guardar</button>
-        <button class="btn btn-ghost btn-sm" onclick="clearLabelLogo()">✕ Quitar</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLabelLogo()"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg> Quitar</button>
       </div>
       <div id="etiquetasGrid" class="label-grid"></div>
       <div id="etiquetasPagination" class="labels-pagination"></div>
@@ -1019,12 +1097,33 @@
      MODALS
 ════════════════════════════════════════════ -->
 
+<!-- GENERAR ETIQUETAS DE RESERVA -->
+<div class="overlay" id="ovGenerarReserva">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h3>Generar etiquetas de reserva</h3><p>Crea equipos "Reserva" con serial correlativo, listos para imprimir en lote</p></div>
+      <button class="m-close" onclick="close('ovGenerarReserva')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="fg s2"><label>Tipo de equipo *</label><select id="reservaTipoId" onchange="updateReservaUltimoSerial()"></select></div>
+        <div class="fg s2"><label>Cantidad *</label><input id="reservaCantidad" type="number" min="1" max="2000" value="50"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text3);margin-top:8px" id="reservaUltimoSerial"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="close('ovGenerarReserva')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveGenerarReserva()">Generar</button>
+    </div>
+  </div>
+</div>
+
 <!-- EQUIPO -->
 <div class="overlay" id="ovEq">
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="eqModalTitle">Nuevo equipo</h3><p>Completa los datos del activo</p></div>
-      <button class="m-close" onclick="close('ovEq')">✕</button>
+      <button class="m-close" onclick="close('ovEq')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1034,7 +1133,7 @@
             <select id="eTipo" style="flex:1" onchange="onTipoChange()">
               <option value="">Seleccionar…</option>
             </select>
-            <button type="button" class="btn btn-sm" onclick="openAgregarTipo()" title="Agregar nuevo tipo" style="padding:8px 12px;color:white">➕</button>
+            <button type="button" class="btn btn-sm" onclick="openAgregarTipo()" title="Agregar nuevo tipo" style="padding:8px 12px;color:white"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg></button>
           </div>
         </div>
         <div class="fg"><label>Estado</label>
@@ -1069,7 +1168,7 @@
       <div style="margin-top:30px;padding-top:20px;border-top:1px solid var(--border)">
         <h4 style="margin-bottom:15px;display:flex;justify-content:space-between;align-items:center">
           <span>📋 Licencias asignadas</span>
-          <button type="button" class="btn btn-sm btn-primary" onclick="openAssignLicenseModal()" id="addLicenseBtnEq">+ Agregar licencia</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="openAssignLicenseModal()" id="addLicenseBtnEq"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Agregar licencia</button>
         </h4>
         <div id="eqLicensesContainer" style="display:none">
           <table style="width:100%;font-size:13px">
@@ -1102,7 +1201,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Asignar licencia</h3><p id="assignLicenseSubtitle">Selecciona una licencia para asignar</p></div>
-      <button class="m-close" onclick="close('ovAssignLicense')">✕</button>
+      <button class="m-close" onclick="close('ovAssignLicense')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div style="margin-bottom:15px">
@@ -1132,7 +1231,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Nuevo registro de entrega</h3><p>Datos de la persona, firma y foto de evidencia</p></div>
-      <button class="m-close" onclick="close('ovEntrega')">✕</button>
+      <button class="m-close" onclick="close('ovEntrega')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1149,7 +1248,7 @@
         <canvas id="entregaSignaturePad" class="signature-canvas"></canvas>
       </div>
       <div class="row-flex" style="margin-top:8px">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="clearEntregaFirma()">🗑️ Limpiar firma</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="clearEntregaFirma()"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg> Limpiar firma</button>
         <span id="entregaSigStatus" style="font-size:12px;color:var(--text3)">Sin firmar</span>
       </div>
 
@@ -1173,7 +1272,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Agregar tipo de equipo</h3><p>Crea una nueva categoría</p></div>
-      <button class="m-close" onclick="close('ovAgregarTipo')">✕</button>
+      <button class="m-close" onclick="close('ovAgregarTipo')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1201,7 +1300,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Editar tipo de equipo</h3><p>Actualiza los datos</p></div>
-      <button class="m-close" onclick="close('ovEditarTipo')">✕</button>
+      <button class="m-close" onclick="close('ovEditarTipo')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1229,7 +1328,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="rolModalTitle">Nuevo rol</h3><p>Define un rol de usuario</p></div>
-      <button class="m-close" onclick="close('ovTipoRol')">✕</button>
+      <button class="m-close" onclick="close('ovTipoRol')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid c1">
@@ -1258,16 +1357,16 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="mantModalTitle">Nuevo mantenimiento</h3><p id="mantModalSub">Registrar mantenimiento</p></div>
-      <button class="m-close" onclick="close('ovMant')">✕</button>
+      <button class="m-close" onclick="close('ovMant')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
         <div class="fg s2"><label>Equipo *</label><select id="mEquipo"><option value="">Seleccionar equipo…</option></select></div>
         <div class="fg"><label>Tipo *</label>
-          <select id="mTipo"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option></select>
+          <select id="mTipo"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option><option value="inspección">Inspección</option></select>
         </div>
         <div class="fg"><label>Estado</label>
-          <select id="mEst"><option value="completado">Completado</option><option value="en_proceso">En proceso</option><option value="pendiente">Pendiente</option></select>
+          <select id="mEst"><option value="completado">Completado</option><option value="en_proceso">En proceso</option><option value="pendiente">Pendiente</option><option value="cancelado">Cancelado</option></select>
         </div>
         <div class="fg s2"><label>Descripción *</label><textarea id="mDesc" placeholder="Detalla el trabajo realizado…"></textarea></div>
         <div class="fg"><label>Fecha *</label><input type="date" id="mFecha"></div>
@@ -1283,24 +1382,44 @@
   </div>
 </div>
 
+<!-- LÍNEA DE TIEMPO DE MANTENIMIENTOS DE UN EQUIPO -->
+<div class="overlay" id="ovMantTimeline" style="z-index:250">
+  <div class="modal modal-lg" style="display:flex;flex-direction:column;max-height:90vh;overflow:hidden">
+    <div class="modal-head" style="flex-shrink:0">
+      <div><h3>🕒 Línea de tiempo de mantenimientos</h3><p id="mantTlSub">Historial cronológico del equipo</p></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="btn btn-primary btn-sm" onclick="openMantFromTimeline()">+ Nuevo</button>
+        <button class="m-close" onclick="close('ovMantTimeline')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" style="flex:1;overflow-y:auto">
+      <div id="mantTlContent"></div>
+    </div>
+  </div>
+</div>
+
 <!-- USUARIO -->
 <div class="overlay" id="ovUsr">
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="usrModalTitle">Nuevo responsable</h3><p>Datos del usuario</p></div>
-      <button class="m-close" onclick="close('ovUsr')">✕</button>
+      <button class="m-close" onclick="close('ovUsr')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
         <div class="fg s2"><label>Nombre completo *</label><input id="uNom" type="text" placeholder="Ej: Juan García López" autocomplete="off"></div>
         <div class="fg s2"><label>Email *</label><input id="uEmail" type="email" placeholder="Ej: juan.garcia@empresa.com" autocomplete="off"></div>
-        <div class="fg s2"><label id="uPassLabel">Contraseña * <span style="font-size:0.85em">(min. 6 caracteres)</span></label><input id="uPass" type="password" placeholder="Ej: MiContraseña123" autocomplete="off"></div>
         <div class="fg"><label>Cargo *</label><select id="uRol" onchange="updateDptoFromRol()"><option value="">Seleccionar cargo…</option></select></div>
         <div class="fg"><label>Departamento (automático)</label><input id="uDpto" type="text" readonly placeholder="Se asigna automáticamente"></div>
         <div class="fg"><label>Teléfono</label><input id="uTel" type="tel" placeholder="Ej: 300 123 4567" autocomplete="off"></div>
         <div class="fg s2"><label>Email notificaciones</label><input id="uNotifEmail" type="email" placeholder="Correo alternativo para notificaciones (opcional)" autocomplete="off"></div>
         <div class="fg"><label>Estado</label><select id="uEst"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></div>
-        <div class="fg"><label>Área de acceso</label><select id="uAreaAcceso"><option value="admin">Administrador (acceso total)</option></select></div>
+        <div class="fg s2" style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+          <label><input type="checkbox" id="uTieneAcceso" onchange="toggleAccesoFields()"> Dar acceso al sistema (puede iniciar sesión)</label>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--text3)">La mayoría de responsables solo reciben equipos y no necesitan esto.</p>
+        </div>
+        <div class="fg s2" id="uPassRow"><label id="uPassLabel">Contraseña * <span style="font-size:0.85em">(min. 6 caracteres)</span></label><input id="uPass" type="password" placeholder="Ej: MiContraseña123" autocomplete="off"></div>
+        <div class="fg" id="uAreaAccesoRow"><label>Área de acceso</label><select id="uAreaAcceso"><option value="admin">Administrador (acceso total)</option></select></div>
       </div>
       <div class="form-actions">
         <button class="btn btn-ghost" onclick="close('ovUsr')">Cancelar</button>
@@ -1315,7 +1434,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Cambiar contraseña</h3><p>Actualiza tu contraseña de acceso</p></div>
-      <button class="m-close" onclick="close('ovChangePass')">✕</button>
+      <button class="m-close" onclick="close('ovChangePass')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1336,7 +1455,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="licenseModalTitle">Nueva licencia</h3><p id="licenseModalSub">Registrar licencia de software o hardware</p></div>
-      <button class="m-close" onclick="close('ovLicense')">✕</button>
+      <button class="m-close" onclick="close('ovLicense')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1368,7 +1487,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3 id="aplicativoModalTitle">Nuevo Aplicativo</h3><p id="aplicativoModalSub">Registrar aplicativo o suscripción</p></div>
-      <button class="m-close" onclick="close('ovAplicativo')">✕</button>
+      <button class="m-close" onclick="close('ovAplicativo')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1389,57 +1508,11 @@
             <option value="1111">Tarjeta 1111</option>
           </select>
         </div>
-      </div>
-      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
-        <div class="card-title" style="margin-bottom:10px">💳 Historial de Pagos</div>
-        <div id="aplicativoPagosContainer" style="max-height:300px;overflow-y:auto;margin-bottom:16px">
-          <div style="text-align:center;color:var(--text3);padding:20px">Este aplicativo no tiene pagos registrados aún</div>
-        </div>
-        <div style="display:flex;gap:10px">
-          <button class="btn btn-secondary btn-sm" onclick="addPagoModal()">+ Agregar Pago</button>
-        </div>
+        <div class="fg"><label>Monto</label><input type="number" id="aMonto" placeholder="0"></div>
       </div>
       <div class="form-actions" style="margin-top:20px">
         <button class="btn btn-ghost" onclick="close('ovAplicativo')">Cancelar</button>
         <button id="saveAplicativoBtn" class="btn btn-primary" onclick="saveAplicativo()">Registrar Aplicativo</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL AGREGAR PAGO -->
-<div class="overlay" id="ovAgregarPago" style="z-index:250">
-  <div class="modal">
-    <div class="modal-head">
-      <div><h3>Agregar Pago</h3><p>Registrar nuevo pago para el aplicativo</p></div>
-      <button class="m-close" onclick="close('ovAgregarPago')">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="form-grid">
-        <div class="fg"><label>Fecha de Pago *</label><input type="date" id="pFechaPago" style="color:white"></div>
-        <div class="fg"><label>Nueva Fecha de Caducidad *</label><input type="date" id="pFechaCaducidad" style="color:white"></div>
-        <div class="fg"><label>Monto (COP)</label><input type="number" id="pMonto" placeholder="0"></div>
-      </div>
-      <div class="form-actions">
-        <button class="btn btn-ghost" onclick="close('ovAgregarPago')">Cancelar</button>
-        <button id="savePagoBtn" class="btn btn-primary" onclick="savePago()">Guardar Pago</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL HISTORIAL PAGOS DETALLADO -->
-<div class="overlay" id="ovPagosDetalle" style="z-index:250">
-  <div class="modal modal-lg">
-    <div class="modal-head">
-      <div><h3>Historial de Pagos</h3><p id="pagosDetalleTitle">Historial completo de pagos</p></div>
-      <button class="m-close" onclick="close('ovPagosDetalle')">✕</button>
-    </div>
-    <div class="modal-body">
-      <div class="tbl-wrap">
-        <table><thead><tr>
-          <th>Fecha Pago</th><th>Caducidad</th><th>Monto</th><th>Método</th><th>Acciones</th>
-        </tr></thead><tbody id="pagosDetalleTbody"></tbody></table>
       </div>
     </div>
   </div>
@@ -1450,7 +1523,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="celularModalTitle">Nuevo Celular</h3><p id="celularModalSub">Registrar dispositivo móvil</p></div>
-      <button class="m-close" onclick="close('ovCelular')">✕</button>
+      <button class="m-close" onclick="close('ovCelular')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1488,7 +1561,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3 id="simcardModalTitle">Nueva SIM Card</h3><p id="simcardModalSub">Registrar tarjeta SIM</p></div>
-      <button class="m-close" onclick="close('ovSimcard')">✕</button>
+      <button class="m-close" onclick="close('ovSimcard')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1535,7 +1608,7 @@
           <div style="text-align:center;color:var(--text3);padding:20px">Sin bloqueos registrados</div>
         </div>
         <div style="display:flex;gap:10px">
-          <button class="btn btn-secondary btn-sm" onclick="addBloqueoModal()">+ Registrar Bloqueo</button>
+          <button class="btn btn-secondary btn-sm" onclick="addBloqueoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Registrar Bloqueo</button>
         </div>
       </div>
       <div class="form-actions" style="margin-top:20px">
@@ -1551,7 +1624,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>📞 SIM Cards del Celular</h3></div>
-      <button class="m-close" onclick="close('ovSimsDelCelular')">✕</button>
+      <button class="m-close" onclick="close('ovSimsDelCelular')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="simsDelCelularContent"></div>
@@ -1564,7 +1637,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Registrar Bloqueo de SIM</h3><p>Registrar motivo y fecha del bloqueo</p></div>
-      <button class="m-close" onclick="close('ovAgregarBloqueo')">✕</button>
+      <button class="m-close" onclick="close('ovAgregarBloqueo')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid">
@@ -1585,7 +1658,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Historial de Bloqueos</h3><p id="bloqueoDetalleTitle">Todos los bloqueos registrados</p></div>
-      <button class="m-close" onclick="close('ovBloqueoDetalle')">✕</button>
+      <button class="m-close" onclick="close('ovBloqueoDetalle')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="tbl-wrap">
@@ -1602,7 +1675,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="loanModalTitle">Nuevo préstamo</h3><p id="loanModalSub">Asigna un equipo a un responsable</p></div>
-      <button class="m-close" onclick="close('ovLoan')">✕</button>
+      <button class="m-close" onclick="close('ovLoan')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid c1">
@@ -1631,14 +1704,14 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Préstamo masivo</h3><p>Escanea el código de cada equipo para agregarlo al préstamo</p></div>
-      <button class="m-close" onclick="closeLmScanner();close('ovLoanMasivo')">✕</button>
+      <button class="m-close" onclick="closeLmScanner();close('ovLoanMasivo')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid c1">
         <!-- Scanner inline -->
         <div class="fg">
           <button type="button" class="btn btn-ghost lm-scan-btn" id="lmScanToggle" onclick="toggleLmScanner()">
-            <span id="lmScanIcon">📷</span> <span id="lmScanLabel">Escanear código de barras</span>
+            <span id="lmScanIcon"><svg class="icon icon-escanear"><use href="#icon-escanear"/></svg></span> <span id="lmScanLabel">Escanear código de barras</span>
           </button>
           <div id="lmScanArea" style="display:none;margin-top:8px">
             <div id="lmScannerRegion"></div>
@@ -1673,7 +1746,7 @@
   <div class="modal modal-md">
     <div class="modal-head">
       <div><h3>Equipos del préstamo masivo</h3><p id="lmItemsSub"></p></div>
-      <button class="m-close" onclick="document.getElementById('ovLoanMasivoItems').classList.remove('open')">✕</button>
+      <button class="m-close" onclick="document.getElementById('ovLoanMasivoItems').classList.remove('open')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="lmItemsAddBox" style="display:none;margin-bottom:14px">
@@ -1686,8 +1759,8 @@
       <div id="lmItemsContent"></div>
       <div class="form-actions" style="margin-top:16px">
         <button class="btn btn-ghost" onclick="document.getElementById('ovLoanMasivoItems').classList.remove('open')">Cerrar</button>
-        <button class="btn btn-info btn-sm" id="lmItemsPdfBtn" onclick="exportarPrestamoMasivoPDF()">📄 Descargar PDF</button>
-        <button class="btn btn-success btn-sm" id="lmItemsFirmaBtn" onclick="sendMasivoFirmaLink()">🔗 Enviar link de firma</button>
+        <button class="btn btn-info btn-sm" id="lmItemsPdfBtn" onclick="exportarPrestamoMasivoPDF()"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Descargar PDF</button>
+        <button class="btn btn-success btn-sm" id="lmItemsFirmaBtn" onclick="sendMasivoFirmaLink()"><svg class="icon icon-enlace"><use href="#icon-enlace"/></svg> Enviar link de firma</button>
       </div>
     </div>
   </div>
@@ -1698,14 +1771,14 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Link para firma</h3><p>Envía este link al responsable para que firme</p></div>
-      <button class="m-close" onclick="close('ovSignLink')">✕</button>
+      <button class="m-close" onclick="close('ovSignLink')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="sig-link-box">
         <p>Comparte este link con el responsable para que firme y suba las imágenes de recepción:</p>
         <input type="text" id="sigLinkUrl" readonly>
         <div class="row-flex">
-          <button class="btn btn-primary btn-sm" onclick="copySignatureLink()">📋 Copiar link</button>
+          <button class="btn btn-primary btn-sm" onclick="copySignatureLink()"><svg class="icon icon-copiar"><use href="#icon-copiar"/></svg> Copiar link</button>
         </div>
       </div>
       <div style="text-align:center;padding:16px;background:var(--surface2);border-radius:var(--radius-sm);margin:12px 0">
@@ -1714,7 +1787,7 @@
       </div>
       <div class="form-actions">
         <button class="btn btn-ghost" onclick="close('ovSignLink')">Cancelar</button>
-        <button class="btn btn-primary" onclick="close('ovSignLink')">✅ Listo</button>
+        <button class="btn btn-primary" onclick="close('ovSignLink')"><svg class="icon icon-check"><use href="#icon-check"/></svg> Listo</button>
       </div>
     </div>
   </div>
@@ -1725,19 +1798,19 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Link para devolución</h3><p>Envía este link al responsable para confirmar la devolución</p></div>
-      <button class="m-close" onclick="close('ovReturnLink')">✕</button>
+      <button class="m-close" onclick="close('ovReturnLink')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="sig-link-box">
         <p>Comparte este link con el responsable para que confirme la devolución y suba las imágenes de devolución:</p>
         <input type="text" id="returnLinkUrl" readonly>
         <div class="row-flex">
-          <button class="btn btn-primary btn-sm" onclick="copyReturnLink()">📋 Copiar link</button>
+          <button class="btn btn-primary btn-sm" onclick="copyReturnLink()"><svg class="icon icon-copiar"><use href="#icon-copiar"/></svg> Copiar link</button>
         </div>
       </div>
       <div class="form-actions">
         <button class="btn btn-ghost" onclick="close('ovReturnLink')">Cancelar</button>
-        <button class="btn btn-primary" onclick="close('ovReturnLink')">✅ Listo</button>
+        <button class="btn btn-primary" onclick="close('ovReturnLink')"><svg class="icon icon-check"><use href="#icon-check"/></svg> Listo</button>
       </div>
     </div>
   </div>
@@ -1748,19 +1821,19 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3>Link para desasignación</h3><p>Envía este link al responsable para firmar la desasignación</p></div>
-      <button class="m-close" onclick="close('ovDesasignLink')">✕</button>
+      <button class="m-close" onclick="close('ovDesasignLink')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="sig-link-box">
         <p>Comparte este link con el responsable para que firme digitalmente la desasignación del equipo:</p>
         <input type="text" id="desasignLink" readonly>
         <div class="row-flex">
-          <button class="btn btn-primary btn-sm" onclick="copyDesasignLink()">📋 Copiar link</button>
+          <button class="btn btn-primary btn-sm" onclick="copyDesasignLink()"><svg class="icon icon-copiar"><use href="#icon-copiar"/></svg> Copiar link</button>
         </div>
       </div>
       <div class="form-actions">
         <button class="btn btn-ghost" onclick="close('ovDesasignLink')">Cancelar</button>
-        <button class="btn btn-primary" onclick="completeDesasignAndAssign()">✅ Ir a nueva asignación</button>
+        <button class="btn btn-primary" onclick="completeDesasignAndAssign()"><svg class="icon icon-check"><use href="#icon-check"/></svg> Ir a nueva asignación</button>
       </div>
     </div>
   </div>
@@ -1771,7 +1844,7 @@
   <div class="modal modal-md">
     <div class="modal-head">
       <div><h3>Detalles de Asignación</h3></div>
-      <button class="m-close" onclick="close('ovAsignacionDet')">✕</button>
+      <button class="m-close" onclick="close('ovAsignacionDet')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="asignacionDetContent" style="font-size:13px"></div>
@@ -1787,7 +1860,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Documentos del préstamo</h3><p>Firma e imágenes de recepción</p></div>
-      <button class="m-close" onclick="close('ovLoanDocs')">✕</button>
+      <button class="m-close" onclick="close('ovLoanDocs')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="loanDocsContent"></div>
@@ -1800,7 +1873,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Detalle del Préstamo</h3><p>Timeline y documentación</p></div>
-      <button class="m-close" onclick="close('ovLoanDetails')">✕</button>
+      <button class="m-close" onclick="close('ovLoanDetails')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="loanDetailsContent"></div>
@@ -1810,7 +1883,7 @@
 
 <!-- LIGHTBOX FOTOS -->
 <div id="ovImageLightbox" onclick="closeImageLightbox()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;align-items:center;justify-content:center;flex-direction:column;padding:20px">
-  <button onclick="event.stopPropagation();closeImageLightbox()" style="position:fixed;top:16px;right:20px;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:24px;width:42px;height:42px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center">✕</button>
+  <button onclick="event.stopPropagation();closeImageLightbox()" style="position:fixed;top:16px;right:20px;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:24px;width:42px;height:42px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
   <div id="lightboxTitle" style="color:#fff;font-size:14px;font-weight:600;margin-bottom:12px;opacity:0.85"></div>
   <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()" style="max-width:95vw;max-height:85vh;object-fit:contain;border-radius:8px;box-shadow:0 8px 40px rgba(0,0,0,0.6)">
 </div>
@@ -1831,8 +1904,8 @@
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-        <button class="btn btn-ghost btn-sm" onclick="printHV()">🖨️ Imprimir HV</button>
-        <button class="m-close" onclick="close('ovHV')">✕</button>
+        <button class="btn btn-ghost btn-sm" onclick="printHV()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir HV</button>
+        <button class="m-close" onclick="close('ovHV')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
       </div>
     </div>
     <div class="modal-body" style="flex:1;overflow:hidden;display:flex;flex-direction:column;gap:0;padding-bottom:0">
@@ -1853,7 +1926,7 @@
               <option value="otro">Otro</option>
             </select>
             <label class="btn btn-ghost btn-sm" for="hvAdjuntoInput" style="cursor:pointer;margin:0">
-              📎 Subir adjunto
+              <svg class="icon icon-subir"><use href="#icon-subir"/></svg> Subir adjunto
             </label>
             <input type="file" id="hvAdjuntoInput" accept="image/*,application/pdf" style="display:none" onchange="uploadAdjunto(this)">
           </div>
@@ -1877,7 +1950,10 @@
           <button class="card-title" style="background:none;border:none;cursor:pointer;padding:0;display:flex;align-items:center;gap:6px;color:var(--text)" onclick="toggleHvMants()">
             🔧 Mantenimientos <span id="hvMantsToggle" style="font-size:11px;color:var(--text3)">▼</span>
           </button>
-          <button class="btn btn-teal btn-sm" onclick="openMantFromHV()">+ Agregar</button>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost btn-sm" onclick="openMantTimelineFromHV()"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg> Línea de tiempo</button>
+            <button class="btn btn-teal btn-sm" onclick="openMantFromHV()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Agregar</button>
+          </div>
         </div>
         <div id="hvMants" style="max-height:220px;overflow-y:auto;margin-bottom:4px"></div>
       </div>
@@ -1887,7 +1963,7 @@
       <div style="flex:1;display:flex;flex-direction:column;min-height:320px;padding-bottom:24px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-shrink:0">
           <div class="card-title">📋 Historial de eventos</div>
-          <button class="btn btn-ghost btn-sm" onclick="open_ovAddHV()">+ Agregar evento</button>
+          <button class="btn btn-ghost btn-sm" onclick="open_ovAddHV()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Agregar evento</button>
         </div>
         <div id="hvTimeline" style="flex:1;overflow-y:auto"></div>
       </div>
@@ -1900,7 +1976,7 @@
   <div class="modal">
     <div class="modal-head">
       <div><h3 id="ovAddHVTitle">Agregar evento</h3><p id="ovAddHVSub">Registro en hoja de vida</p></div>
-      <button class="m-close" onclick="close('ovAddHV')">✕</button>
+      <button class="m-close" onclick="close('ovAddHV')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid c1">
@@ -1928,7 +2004,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Historial de responsables</h3><p id="histResponsablesEquipo">Cambios de asignación del equipo</p></div>
-      <button class="m-close" onclick="close('ovHistorialResponsables')">✕</button>
+      <button class="m-close" onclick="close('ovHistorialResponsables')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="histResponsablesContent" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -1941,7 +2017,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3>Historial de equipos</h3><p id="histEquiposUsuarioSub">Equipos que ha tenido asignados este responsable</p></div>
-      <button class="m-close" onclick="close('ovHistorialEquiposUsuario')">✕</button>
+      <button class="m-close" onclick="close('ovHistorialEquiposUsuario')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div id="histEquiposUsuarioContent" style="display:flex;flex-direction:column;gap:12px"></div>
@@ -1956,7 +2032,7 @@
   <div class="modal modal-lg">
     <div class="modal-head">
       <div><h3 id="asigModalTitle">Nueva Asignación de Equipos</h3><p id="asigModalSub">Selecciona uno o varios equipos para asignar</p></div>
-      <button class="m-close" onclick="close('ovAsignacion')">✕</button>
+      <button class="m-close" onclick="close('ovAsignacion')"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="form-grid c1">
@@ -2000,7 +2076,7 @@
   <div class="modal" style="max-width:420px">
     <div class="modal-head">
       <h3 class="modal-title">Escanear equipo</h3>
-      <button class="m-close" onclick="closeScanner()">✕</button>
+      <button class="m-close" onclick="closeScanner()"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
     </div>
     <div class="modal-body" style="padding:16px">
       <p style="font-size:12px;color:var(--text3);margin-bottom:12px;text-align:center">Apunta la cámara al código QR de la etiqueta del equipo</p>

@@ -667,6 +667,12 @@
         const params = new URLSearchParams(window.location.search);
         const tipoDocumento = params.get('doc') || 'prestamo'; // 'prestamo' o 'asignacion'
         const tipoFirma = params.get('tipo') || 'inicial'; // 'inicial', 'entrada', 'devolucion', 'salida'
+        // Token no adivinable requerido por todos los endpoints públicos de firma (ver app.py).
+        const firmaToken = params.get('token') || '';
+        function withToken(url) {
+            const sep = url.includes('?') ? '&' : '?';
+            return `${url}${sep}token=${encodeURIComponent(firmaToken)}`;
+        }
 
         function $(id) {
             return document.getElementById(id);
@@ -690,6 +696,7 @@
                 } else {
                     url = `/api/prestamos/${loanId}`;
                 }
+                url = withToken(url);
                 
                 const res = await fetch(url, {credentials: 'include'});
                 
@@ -1402,7 +1409,7 @@
                     form1.append('numero', 1);
                     form1.append('tipo', tipoFirma);
                     
-                    const uploadEndpoint = tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`;
+                    const uploadEndpoint = withToken(tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`);
                     
                     const res1 = await fetch(uploadEndpoint, {
                         method: 'POST',
@@ -1426,7 +1433,7 @@
                     form2.append('numero', 2);
                     form2.append('tipo', tipoFirma);
                     
-                    const uploadEndpoint = tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`;
+                    const uploadEndpoint = withToken(tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`);
                     
                     const res2 = await fetch(uploadEndpoint, {
                         method: 'POST',
@@ -1452,7 +1459,7 @@
                     formExtra.append('numero', i + 3);
                     formExtra.append('tipo', tipoFirma);
 
-                    const uploadEndpoint = tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`;
+                    const uploadEndpoint = withToken(tipoDocumento === 'masivo' ? `/api/prestamos/masivos/${loanId}/upload-image` : `/api/prestamos/${loanId}/upload-image`);
 
                     const resExtra = await fetch(uploadEndpoint, {
                         method: 'POST',
@@ -1500,12 +1507,12 @@
                 }
 
                 // Use correct endpoint based on document type
-                const signatureEndpoint = tipoDocumento === 'asignacion'
+                const signatureEndpoint = withToken(tipoDocumento === 'asignacion'
                   ? `/api/asignaciones-equipos/${loanId}/save-signature-public`
                   : tipoDocumento === 'masivo'
                     ? `/api/prestamos/masivos/${loanId}/save-signature`
-                    : `/api/prestamos/${loanId}/save-signature`;
-                
+                    : `/api/prestamos/${loanId}/save-signature`);
+
                 const res3 = await fetch(signatureEndpoint, {
                     method: 'POST',
                     credentials: 'include',

@@ -4,6 +4,7 @@ Cada función encapsula una o más queries a Supabase.
 Las rutas Flask deben llamar estas funciones en lugar de supabase_request directamente.
 """
 
+from urllib.parse import quote
 from db import supabase_request, get_tipos_map, cache_invalidate
 
 
@@ -91,6 +92,18 @@ def create_equipo(data: dict) -> dict:
     return supabase_request('POST', 'equipos', '', data)
 
 
+def create_equipos_bulk(rows: list) -> list:
+    """Inserta varios equipos en una sola query (usado para lotes de reserva)."""
+    result = supabase_request('POST', 'equipos', '', rows)
+    return result if isinstance(result, list) else []
+
+
+def get_seriales_by_prefix(prefix: str) -> list:
+    """Seriales existentes que empiezan con un prefijo, para calcular el próximo disponible."""
+    result = supabase_request('GET', 'equipos', f'?serial=ilike.{prefix}*&select=serial')
+    return [r.get('serial', '') for r in result if r.get('serial')] if isinstance(result, list) else []
+
+
 def update_equipo(equipo_id: int, data: dict) -> dict:
     return supabase_request('PATCH', 'equipos', f'?id=eq.{equipo_id}', data)
 
@@ -140,6 +153,18 @@ def get_usuario_sin_password(usuario_id: int) -> dict | None:
     return usuario
 
 
+def get_usuarios_by_ids(usuario_ids: list) -> dict:
+    """Mapa {id: usuario} para un conjunto de ids en una sola query (evita N+1)."""
+    ids = {i for i in usuario_ids if i}
+    if not ids:
+        return {}
+    ids_str = ','.join(str(i) for i in ids)
+    result = supabase_request('GET', 'usuarios', f'?id=in.({ids_str})&select={USUARIO_CAMPOS_PUBLICOS}')
+    if not isinstance(result, list):
+        return {}
+    return {u['id']: u for u in result if isinstance(u, dict) and u.get('id')}
+
+
 # Tablas que referencian usuarios.id sin ON DELETE: bloquean el borrado en Postgres.
 USUARIO_DEPENDENCIAS = (
     ('equipos', 'activo(s) asignado(s)'),
@@ -168,7 +193,7 @@ def count_usuario_dependencias(usuario_id: int) -> dict:
 
 
 def get_usuario_by_email(email: str) -> dict | None:
-    result = supabase_request('GET', 'usuarios', f'?email=eq.{email}')
+    result = supabase_request('GET', 'usuarios', f'?email=eq.{quote(email)}')
     return result[0] if isinstance(result, list) and result else None
 
 
@@ -195,12 +220,18 @@ def delete_usuario(usuario_id: int):
 # ── Préstamos ─────────────────────────────────────────────────────────────────
 
 def get_all_prestamos() -> list:
-    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,creado_en&order=creado_en.desc')
+    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,creado_en,firma_token&order=creado_en.desc')
     if isinstance(result, list):
         return result
     # Fallback: creado_en puede no existir en la tabla
-    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas&order=fecha_prestamo.desc')
+    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,firma_token&order=fecha_prestamo.desc')
     return result if isinstance(result, list) else []
+
+
+def get_prestamo_token_estado(prestamo_id: int) -> dict | None:
+    """Solo token y estado — valida acceso público sin traer todo el registro."""
+    result = supabase_request('GET', 'prestamos', f'?id=eq.{prestamo_id}&select=id,firma_token,estado')
+    return result[0] if isinstance(result, list) and result else None
 
 
 def get_prestamo_fotos(prestamo_id: int) -> dict:
@@ -288,7 +319,7 @@ def delete_prestamo(prestamo_id: int):
 # ── Préstamos Masivos ──────────────────────────────────────────────────────────
 
 def get_all_prestamos_masivos() -> list:
-    masivos = supabase_request('GET', 'prestamos_masivos', '?select=id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls&order=creado_en.desc')
+    masivos = supabase_request('GET', 'prestamos_masivos', '?select=id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls,firma_token&order=creado_en.desc')
     if not isinstance(masivos, list):
         return []
     items = supabase_request('GET', 'prestamos_masivos_items', '?select=prestamo_masivo_id,equipo_id')
@@ -308,7 +339,13 @@ def get_all_prestamos_masivos() -> list:
 
 
 def get_prestamo_masivo_by_id(prestamo_masivo_id: int) -> dict | None:
-    result = supabase_request('GET', 'prestamos_masivos', f'?id=eq.{prestamo_masivo_id}&select=id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls')
+    result = supabase_request('GET', 'prestamos_masivos', f'?id=eq.{prestamo_masivo_id}&select=id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls,firma_token')
+    return result[0] if isinstance(result, list) and result else None
+
+
+def get_prestamo_masivo_token_estado(prestamo_masivo_id: int) -> dict | None:
+    """Solo token y estado — valida acceso público sin traer todo el registro."""
+    result = supabase_request('GET', 'prestamos_masivos', f'?id=eq.{prestamo_masivo_id}&select=id,firma_token,estado')
     return result[0] if isinstance(result, list) and result else None
 
 
@@ -463,6 +500,13 @@ def get_all_asignaciones() -> list:
     return result if isinstance(result, list) else []
 
 
+def get_asignaciones_by_equipo(equipo_id: int) -> list:
+    """Todas las asignaciones (cualquier estado) de un equipo, más reciente primero."""
+    result = supabase_request('GET', 'asignaciones_equipos',
+        f'?equipo_id=eq.{equipo_id}&order=fecha_asignacion.desc')
+    return result if isinstance(result, list) else []
+
+
 def get_asignacion(asig_id: int) -> dict | None:
     from concurrent.futures import ThreadPoolExecutor
     result = supabase_request('GET', 'asignaciones_equipos', f'?id=eq.{asig_id}')
@@ -483,14 +527,14 @@ def get_asignacion(asig_id: int) -> dict | None:
 # ── Usuarios (extras) ─────────────────────────────────────────────────────────
 
 def get_usuario_by_nombre_ilike(nombre: str) -> dict | None:
-    result = supabase_request('GET', 'usuarios', f'?nombre=ilike.{nombre}')
+    result = supabase_request('GET', 'usuarios', f'?nombre=ilike.{quote(nombre)}')
     return result[0] if isinstance(result, list) and result else None
 
 
 # ── Roles (writes) ────────────────────────────────────────────────────────────
 
 def get_rol_by_nombre(nombre: str) -> dict | None:
-    result = supabase_request('GET', 'roles_empresa', f'?nombre=eq.{nombre}')
+    result = supabase_request('GET', 'roles_empresa', f'?nombre=eq.{quote(nombre)}')
     return result[0] if isinstance(result, list) and result else None
 
 
@@ -515,7 +559,7 @@ def delete_rol(rol_id: int):
 # ── Tipos de equipos (extras) ─────────────────────────────────────────────────
 
 def get_tipo_by_nombre(nombre: str) -> dict | None:
-    result = supabase_request('GET', 'tipos_equipos', f'?nombre=eq.{nombre}')
+    result = supabase_request('GET', 'tipos_equipos', f'?nombre=eq.{quote(nombre)}')
     return result[0] if isinstance(result, list) and result else None
 
 
@@ -528,6 +572,11 @@ def get_hoja_vida_by_equipo(equipo_id: int) -> list:
 
 def create_hoja_vida(data: dict) -> dict:
     return supabase_request('POST', 'hoja_vida', '', data)
+
+
+def create_hoja_vida_bulk(rows: list) -> list:
+    result = supabase_request('POST', 'hoja_vida', '', rows)
+    return result if isinstance(result, list) else []
 
 
 def update_hoja_vida(hv_id: int, data: dict) -> dict:
@@ -682,21 +731,6 @@ def update_aplicativo(aplicativo_id: int, data: dict) -> dict:
 
 def delete_aplicativo(aplicativo_id: int):
     supabase_request('DELETE', 'aplicativos', f'?id=eq.{aplicativo_id}')
-
-
-# ── Pagos de aplicativos ──────────────────────────────────────────────────────
-
-def get_pagos_by_aplicativo(aplicativo_id: int) -> list:
-    result = supabase_request('GET', 'pagos_aplicativos', f'?aplicativo_id=eq.{aplicativo_id}&order=fecha_pago.desc')
-    return result if isinstance(result, list) else []
-
-
-def create_pago_aplicativo(data: dict) -> dict:
-    return supabase_request('POST', 'pagos_aplicativos', '', data)
-
-
-def delete_pago_aplicativo(pago_id: int):
-    supabase_request('DELETE', 'pagos_aplicativos', f'?id=eq.{pago_id}')
 
 
 # ── Celulares ─────────────────────────────────────────────────────────────────

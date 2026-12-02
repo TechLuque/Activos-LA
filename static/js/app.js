@@ -9,6 +9,12 @@ let TIPOS_DOCUMENTO=[], curDocUsrId=null, curDocUsrFull=null, docHistorialRaw=[]
 let _loanScanTimer=null;
 const TODAY=new Date().toISOString().split('T')[0];
 
+// Texto libre (notas, descripciones, nombres…) que viene de la API SIEMPRE pasa
+// por aquí antes de insertarse en el DOM vía innerHTML/template strings — evita
+// que un campo con "<img onerror=...>" se ejecute como script en la sesión de
+// quien lo vea después.
+const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 const THEME_KEY='activosla_theme';
 function applyThemeIcon(){
   const btn=document.getElementById('themeToggleBtn');
@@ -134,8 +140,8 @@ function bsClass(s,ctx){
   if(ctx==='loan'&&s==='activo') return 'bs-solicitado';
   const m={bueno:'bs-bueno',regular:'bs-regular','dañado':'bs-dañado',en_reparacion:'bs-en_reparacion',
     activo:'bs-activo',inactivo:'bs-inactivo',bloqueado:'bs-bloqueado',reserva:'bs-reserva',desactivado:'bs-desactivado',devuelto:'bs-devuelto',
-    completado:'bs-completado',en_proceso:'bs-en_proceso',pendiente:'bs-pendiente',
-    preventivo:'bs-preventivo',correctivo:'bs-correctivo',
+    completado:'bs-completado',en_proceso:'bs-en_proceso',pendiente:'bs-pendiente',cancelado:'bs-cancelado',
+    preventivo:'bs-preventivo',correctivo:'bs-correctivo','inspección':'bs-inspección',
     solicitado:'bs-solicitado',firmado:'bs-firmado',vencido:'bs-vencido','por_vencer':'bs-amber'};
   return m[s]||'';
 }
@@ -143,8 +149,8 @@ function bsLabel(s,ctx){
   if(ctx==='loan'&&s==='activo') return 'Pendiente firma';
   const m={bueno:'Bueno',regular:'Regular','dañado':'Dañado',en_reparacion:'En reparación',
     activo:'Activo',inactivo:'Inactivo',bloqueado:'Bloqueado',reserva:'Reserva',desactivado:'Desactivado',devuelto:'Devuelto',
-    completado:'Completado',en_proceso:'En proceso',pendiente:'Pendiente',
-    preventivo:'Preventivo',correctivo:'Correctivo',
+    completado:'Completado',en_proceso:'En proceso',pendiente:'Pendiente',cancelado:'Cancelado',
+    preventivo:'Preventivo',correctivo:'Correctivo','inspección':'Inspección',
     solicitado:'Solicitado',firmado:'Firmado',vencido:'Vencido','por_vencer':'Por vencer'};
   return m[s]||s;
 }
@@ -284,7 +290,7 @@ function nav(page){
   if(page==='documentos')_safe(renderDocumentos,'documentos');
   if(page==='reportes')_safe(renderReportes,'reportes');
   if(page==='admin-tipos')_safe(renderTipos,'tipos');
-  if(page==='admin-roles'){_safe(loadRoles,'loadRoles');_safe(renderRoles,'roles');loadPermisos().then(()=>_safe(renderPermisos,'permisos'));}
+  if(page==='admin-roles'){_safe(loadRoles,'loadRoles');_safe(renderRoles,'roles');loadPermisos().then(()=>_safe(renderPermisos,'permisos'));_safe(loadUsuariosConAcceso,'usuariosConAcceso');}
   if(page==='etiquetas')_safe(renderEtiquetas,'etiquetas');
   if(page==='entregalibro')_safe(loadEntregas,'entregalibro');
 }
@@ -486,6 +492,30 @@ async function loadPermisos(){
   }
 }
 
+// Lista de usuarios que sí pueden iniciar sesión (tienen password configurado),
+// para distinguirlos de los responsables que solo reciben equipos.
+async function loadUsuariosConAcceso(){
+  const tb=$('usuariosAccesoTbody');
+  if(!tb) return;
+  try{
+    const rows=await api('/api/usuarios/con-acceso');
+    if(!Array.isArray(rows)){ tb.innerHTML=''; return; }
+    if(!rows.length){
+      tb.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon">🔒</div><h3>Sin usuarios con acceso</h3></div></td></tr>';
+      return;
+    }
+    tb.innerHTML=rows.map(u=>`<tr>
+      <td data-label="Nombre">${u.nombre}</td>
+      <td data-label="Email" style="color:var(--text3)">${u.email}</td>
+      <td data-label="Rol">${u.rol_nombre||'—'}</td>
+      <td data-label="Área de acceso">${u.area_acceso==='admin'?'Administrador (acceso total)':(u.area_acceso||'—')}</td>
+      <td data-label="Departamento">${u.departamento||'—'}</td>
+    </tr>`).join('');
+  }catch(e){
+    tb.innerHTML='';
+  }
+}
+
 function _fillAreaAccesoSelect(selected){
   const sel=$('uAreaAcceso');
   if(!sel)return;
@@ -639,8 +669,8 @@ function _renderDashboard(){
       alertHTML+=`<div class="alert-item alert-vencido" onclick="nav('prestamos')">
         <div class="alert-dot"></div>
         <div class="alert-item-info">
-          <div class="alert-item-title">🔴 ${p.equipo_nombre||'Equipo desconocido'}</div>
-          <div class="alert-item-sub">${p.usuario_nombre||'—'} · Venció hace ${Math.abs(dl)} día(s)</div>
+          <div class="alert-item-title">🔴 ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
+          <div class="alert-item-sub">${escapeHtml(p.usuario_nombre)||'—'} · Venció hace ${Math.abs(dl)} día(s)</div>
         </div>
         <div class="alert-item-date">−${Math.abs(dl)}d</div>
       </div>`;
@@ -650,8 +680,8 @@ function _renderDashboard(){
       alertHTML+=`<div class="alert-item alert-proximo" onclick="nav('prestamos')">
         <div class="alert-dot"></div>
         <div class="alert-item-info">
-          <div class="alert-item-title">🟡 ${p.equipo_nombre||'Equipo desconocido'}</div>
-          <div class="alert-item-sub">${p.usuario_nombre||'—'} · ${fmtDate(p.fecha_devolucion_esperada)}</div>
+          <div class="alert-item-title">🟡 ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
+          <div class="alert-item-sub">${escapeHtml(p.usuario_nombre)||'—'} · ${fmtDate(p.fecha_devolucion_esperada)}</div>
         </div>
         <div class="alert-item-date">+${dl}d</div>
       </div>`;
@@ -667,8 +697,8 @@ function _renderDashboard(){
   const barColors=['#4f8ef7','#2dd4bf','#a78bfa','#fbbf24','#f87171','#34d399','#fb923c'];
   $('barChart').innerHTML=tipos.length?tipos.map((t,i)=>`
     <div class="bar-col">
-      <div class="bar" style="height:${Math.max((t.count||0)/maxC*100,6)}%;background:${barColors[i%barColors.length]}" title="${t.tipo_nombre}: ${t.count}"></div>
-      <div class="bar-lbl">${t.tipo_nombre}</div>
+      <div class="bar" style="height:${Math.max((t.count||0)/maxC*100,6)}%;background:${barColors[i%barColors.length]}" title="${escapeHtml(t.tipo_nombre)}: ${t.count}"></div>
+      <div class="bar-lbl">${escapeHtml(t.tipo_nombre)}</div>
     </div>`).join(''):'<div style="text-align:center;color:var(--text3);padding:20px">Sin datos</div>';
 
   // ── Donut estado de equipos ────────────────────────────────────────
@@ -722,8 +752,8 @@ function _renderDashboard(){
 
   // ── Actividad reciente ─────────────────────────────────────────────
   const allEvents=[
-    ...MANTS.map(m=>{const desc=m.descripcion||'';return{date:m.fecha||'2000-01-01',type:'mant',title:m.equipo_nombre,sub:desc.slice(0,55)+(desc.length>55?'…':''),estado:m.estado,tipoMant:m.tipo};}),
-    ...LOANS.map(p=>({date:p.fecha_prestamo||'2000-01-01',type:'loan',title:p.equipo_nombre,sub:`${p.usuario_nombre} — ${p.departamento||''}`,estado:p.estado}))
+    ...MANTS.map(m=>{const desc=m.descripcion||'';return{date:m.fecha||'2000-01-01',type:'mant',title:escapeHtml(m.equipo_nombre),sub:escapeHtml(desc.slice(0,55)+(desc.length>55?'…':'')),estado:m.estado,tipoMant:m.tipo};}),
+    ...LOANS.map(p=>({date:p.fecha_prestamo||'2000-01-01',type:'loan',title:escapeHtml(p.equipo_nombre),sub:`${escapeHtml(p.usuario_nombre)} — ${escapeHtml(p.departamento)||''}`,estado:p.estado}))
   ];
   allEvents.sort((a,b)=>new Date(b.date)-new Date(a.date));
   $('recentActivity').innerHTML=allEvents.slice(0,6).map(ev=>{
@@ -764,9 +794,9 @@ async function showHistorialResponsables(eqId){
       html+=`<div style="padding:14px;background:${isActual?'var(--surface2)':'var(--surface)'};border:1px solid ${isActual?'var(--blue)':'var(--border)'};border-radius:8px;border-left:3px solid ${isActual?'var(--blue)':'var(--text3)'};display:flex;gap:12px;position:relative">
         <div style="width:6px;height:6px;border-radius:50%;background:${isActual?'var(--green)':'var(--text3)'};margin-top:4px;flex-shrink:0"></div>
         <div style="flex:1">
-          <div style="font-weight:600;color:var(--text)">${item.responsable}</div>
+          <div style="font-weight:600;color:var(--text)">${escapeHtml(item.responsable)}</div>
           <div style="font-size:12px;color:var(--text3);margin-top:3px;margin-bottom:6px">Desde: ${fmtDate(item.fecha)}</div>
-          ${item.notas?`<div style="font-size:12px;background:var(--surface3);padding:6px 8px;border-radius:4px;color:var(--text2)">${item.notas}</div>`:''}
+          ${item.notas?`<div style="font-size:12px;background:var(--surface3);padding:6px 8px;border-radius:4px;color:var(--text2)">${escapeHtml(item.notas)}</div>`:''}
         </div>
         ${isActual?`<div style="background:var(--green-soft);color:var(--green);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;white-space:nowrap;height:fit-content">ACTUAL</div>`:''}
       </div>`;
@@ -920,7 +950,7 @@ async function exportarEquiposPDF(){
   }catch(e){
     toast('Error al generar el PDF: '+e.message,'err');
   }finally{
-    if(btn){btn.disabled=false;btn.textContent='⬇ Exportar PDF';}
+    if(btn){btn.disabled=false;btn.innerHTML='<svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Exportar PDF';}
   }
 }
 
@@ -1008,23 +1038,23 @@ function renderEq(){
       <td data-label=""><input type="checkbox" ${eqSelectedIds.has(e.id)?'checked':''} onchange="toggleEqRow(${e.id},this)"></td>
       <td data-label="Equipo"><div class="av-cell">
         <div class="tipo-av">${TIPO_ICON[tipoNombre]||'📦'}</div>
-        <div><div class="name">${e.nombre}</div><div class="sub">${[e.marca,e.modelo].filter(Boolean).join(' ')}</div></div>
+        <div><div class="name">${escapeHtml(e.nombre)}</div><div class="sub">${escapeHtml([e.marca,e.modelo].filter(Boolean).join(' '))}</div></div>
       </div></td>
-      <td data-label="Tipo"><span style="font-size:12px;color:var(--text3)">${tipoNombre}</span></td>
-      <td data-label="Serial"><span class="mono">${e.serial||'—'}</span></td>
-      <td data-label="Factura"><span style="font-size:12px">${e.num_factura||'—'}</span></td>
-      <td data-label="Proveedor"><span style="font-size:12px">${e.nombre_proveedor||'—'}</span></td>
-      <td data-label="Empresa"><span style="font-size:12px">${e.nombre_empresa||'—'}</span></td>
+      <td data-label="Tipo"><span style="font-size:12px;color:var(--text3)">${escapeHtml(tipoNombre)}</span></td>
+      <td data-label="Serial"><span class="mono">${escapeHtml(e.serial)||'—'}</span></td>
+      <td data-label="Factura"><span style="font-size:12px">${escapeHtml(e.num_factura)||'—'}</span></td>
+      <td data-label="Proveedor"><span style="font-size:12px">${escapeHtml(e.nombre_proveedor)||'—'}</span></td>
+      <td data-label="Empresa"><span style="font-size:12px">${escapeHtml(e.nombre_empresa)||'—'}</span></td>
       <td data-label="Fecha Ingreso"><span style="font-size:12px">${e.fecha_ingreso||'—'}</span></td>
-      <td data-label="Responsable"><span style="font-size:13px;color:var(--text)">${responsable?responsable.nombre:'—'}</span></td>
+      <td data-label="Responsable"><span style="font-size:13px;color:var(--text)">${responsable?escapeHtml(responsable.nombre):'—'}</span></td>
       <td data-label="Estado"><span class="bs ${bsClass(e.estado)}">${bsLabel(e.estado)}</span></td>
       <td data-label="Disponibilidad"><span class="bs ${dispClass}" style="font-size:11px;padding:4px 8px">${dispLabel}</span></td>
       <td data-label="Valor"><span class="mono" style="color:var(--text)">${fmt(e.valor)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-ghost btn-icon btn-sm" title="Hoja de vida" onclick="openHV(${e.id})">📋</button>
-        <button class="btn btn-ghost btn-icon btn-sm" title="Historial de responsables" onclick="showHistorialResponsables(${e.id})">📜</button>
-        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editEq(${e.id})">✏️</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delEq(${e.id})">🗑️</button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Hoja de vida" onclick="openHV(${e.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg></button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Historial de responsables" onclick="showHistorialResponsables(${e.id})"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg></button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editEq(${e.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delEq(${e.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>
     `}).join('');
@@ -1154,11 +1184,11 @@ async function loadEqLicenses(eqId){
         const vencida=lic.fecha_caducidad<hoy;
         const color=vencida?'color:var(--red)':lic.fecha_caducidad<=new Date(new Date().setDate(new Date().getDate()+30)).toISOString().split('T')[0]?'color:var(--amber)':'';
         return`<tr style="border-bottom:1px solid var(--border)">
-          <td style="padding:8px">${lic.nombre}</td>
-          <td style="padding:8px;font-size:12px;color:var(--text3)">${lic.tipo}</td>
+          <td style="padding:8px">${escapeHtml(lic.nombre)}</td>
+          <td style="padding:8px;font-size:12px;color:var(--text3)">${escapeHtml(lic.tipo)}</td>
           <td style="padding:8px;${color}" class="mono">${fmtDate(lic.fecha_caducidad)}</td>
           <td style="text-align:center;padding:8px">
-            <button class="btn btn-danger btn-icon btn-xs" onclick="removeEquipoLicense(${lic.asignacion_id},${eqId})" title="Remover">🗑️</button>
+            <button class="btn btn-danger btn-icon btn-xs" onclick="removeEquipoLicense(${lic.asignacion_id},${eqId})" title="Remover"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
           </td>
         </tr>`;}).join('');
     }
@@ -1193,7 +1223,7 @@ function openAssignLicenseModal(){
   
   // Poblar select con licencias disponibles
   const select=$('availableLicenseSelect');
-  select.innerHTML='<option value="">Seleccionar licencia…</option>'+LICENCIAS.filter(lic=>lic.estado==='activa'||lic.estado==='por_vencer').map(lic=>`<option value="${lic.id}">${lic.nombre} (${lic.tipo}) - Vence: ${fmtDate(lic.fecha_caducidad)}</option>`).join('');
+  select.innerHTML='<option value="">Seleccionar licencia…</option>'+LICENCIAS.filter(lic=>lic.estado==='activa'||lic.estado==='por_vencer').map(lic=>`<option value="${lic.id}">${escapeHtml(lic.nombre)} (${escapeHtml(lic.tipo)}) - Vence: ${fmtDate(lic.fecha_caducidad)}</option>`).join('');
   
   open('ovAssignLicense');
 }
@@ -1380,10 +1410,10 @@ function createPaginationControls(currentP,totalPages,entityType){
   }
 
   return`<div class="pagination-bar">
-    <button class="btn btn-ghost btn-sm" onclick="goToPage(${prev},'${entityType}')" ${currentP===1?'disabled':''}>← Ant.</button>
+    <button class="btn btn-ghost btn-sm" onclick="goToPage(${prev},'${entityType}')" ${currentP===1?'disabled':''}><svg class="icon icon-flecha icon-flip"><use href="#icon-flecha"/></svg> Ant.</button>
     ${nums}
     <span class="pag-info">Pág. ${currentP} / ${totalPages}</span>
-    <button class="btn btn-ghost btn-sm" onclick="goToPage(${next},'${entityType}')" ${currentP===totalPages?'disabled':''}>Sig. →</button>
+    <button class="btn btn-ghost btn-sm" onclick="goToPage(${next},'${entityType}')" ${currentP===totalPages?'disabled':''}>Sig. <svg class="icon icon-flecha"><use href="#icon-flecha"/></svg></button>
   </div>`;
 }
 
@@ -1441,13 +1471,13 @@ function renderTipos(){
   
   tbody.innerHTML=pageData.map(t=>`
     <tr>
-      <td>${t.nombre}</td>
-      <td>${t.descripcion||'-'}</td>
-      <td>${t.serial_prefix?`<span class="mono" style="font-size:12px;font-weight:600;color:var(--blue)">${t.serial_prefix}</span>`:'—'}</td>
+      <td>${escapeHtml(t.nombre)}</td>
+      <td>${escapeHtml(t.descripcion)||'-'}</td>
+      <td>${t.serial_prefix?`<span class="mono" style="font-size:12px;font-weight:600;color:var(--blue)">${escapeHtml(t.serial_prefix)}</span>`:'—'}</td>
       <td>${new Date(t.created_at).toLocaleDateString('es-CO')}</td>
       <td style="text-align:center">
-        <button class="btn btn-sm btn-ghost" onclick="openEditarTipo(${t.id},'${t.nombre.replace(/'/g,"\\'")}')" title="Editar">✏️</button>
-        <button class="btn btn-sm btn-ghost" onclick="deleteTipo(${t.id},'${t.nombre.replace(/'/g,"\\'")}')" title="Eliminar">🗑️</button>
+        <button class="btn btn-sm btn-ghost" onclick="openEditarTipo(${t.id})" title="Editar"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+        <button class="btn btn-sm btn-ghost" onclick="deleteTipo(${t.id})" title="Eliminar"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </td>
     </tr>
   `).join('');
@@ -1477,10 +1507,10 @@ function openTipoModal(){
   open('ovAgregarTipo');
 }
 
-function openEditarTipo(id,nombre){
+function openEditarTipo(id){
   editTipoId=id;
-  $('editTipoNombre').value=nombre;
   const tipo=TIPOS.find(t=>t.id===id);
+  $('editTipoNombre').value=tipo?.nombre||'';
   $('editTipoDesc').value=tipo?.descripcion||'';
   $('editTipoPrefix').value=tipo?.serial_prefix||'';
   open('ovEditarTipo');
@@ -1526,7 +1556,8 @@ async function saveEditarTipo(){
   }
 }
 
-async function deleteTipo(id,nombre){
+async function deleteTipo(id){
+  const nombre=TIPOS.find(t=>t.id===id)?.nombre||'';
   if(!confirm(`¿Eliminar tipo "${nombre}"? Esta acción no se puede deshacer.`))return;
   
   const res=await api(`/api/tipos-equipos/${id}`,'DELETE');
@@ -1577,15 +1608,15 @@ function renderEntregas(){
 
   tbody.innerHTML=pageData.map(e=>`
     <tr>
-      <td>${e.nombres} ${e.apellidos}</td>
-      <td>${e.identificacion}</td>
-      <td>${e.correo}</td>
-      <td>${e.telefono}</td>
+      <td>${escapeHtml(e.nombres)} ${escapeHtml(e.apellidos)}</td>
+      <td>${escapeHtml(e.identificacion)}</td>
+      <td>${escapeHtml(e.correo)}</td>
+      <td>${escapeHtml(e.telefono)}</td>
       <td>${e.firma_url?`<a href="${e.firma_url}" target="_blank" rel="noopener">Ver firma</a>`:'—'}</td>
       <td>${e.foto_url?`<a href="${e.foto_url}" target="_blank" rel="noopener">Ver foto</a>`:'—'}</td>
       <td>${e.created_at?new Date(e.created_at).toLocaleDateString('es-CO'):'—'}</td>
       <td style="text-align:center">
-        <button class="btn btn-sm btn-ghost" onclick="deleteEntrega(${e.id})" title="Eliminar">🗑️</button>
+        <button class="btn btn-sm btn-ghost" onclick="deleteEntrega(${e.id})" title="Eliminar"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </td>
     </tr>
   `).join('');
@@ -1774,13 +1805,13 @@ function renderRoles(){
     const deptColor=deptColors[r.departamento]||'#6b7280';
     return `
       <tr>
-        <td data-label="Nombre"><strong>${r.nombre}</strong></td>
-        <td data-label="Descripción">${r.descripcion||'-'}</td>
-        <td data-label="Departamento"><span style="font-size:11px;background:${deptColor}20;color:${deptColor};padding:4px 10px;border-radius:6px;display:inline-block;font-weight:600">${r.departamento||'Sin asignar'}</span></td>
+        <td data-label="Nombre"><strong>${escapeHtml(r.nombre)}</strong></td>
+        <td data-label="Descripción">${escapeHtml(r.descripcion)||'-'}</td>
+        <td data-label="Departamento"><span style="font-size:11px;background:${deptColor}20;color:${deptColor};padding:4px 10px;border-radius:6px;display:inline-block;font-weight:600">${escapeHtml(r.departamento)||'Sin asignar'}</span></td>
         <td data-label="Creado">${new Date(r.created_at).toLocaleDateString('es-CO')}</td>
         <td data-label="Acciones" style="text-align:center">
-          <button class="btn btn-sm btn-ghost" onclick="openEditarRol(${r.id},'${r.nombre.replace(/'/g,"\\'")}')" title="Editar">✏️</button>
-          <button class="btn btn-sm btn-ghost" onclick="deleteRol(${r.id},'${r.nombre.replace(/'/g,"\\'")}')" title="Eliminar" ${['Administrador','Usuario'].includes(r.nombre)?'disabled title="No puedes eliminar roles del sistema"':''}>🗑️</button>
+          <button class="btn btn-sm btn-ghost" onclick="openEditarRol(${r.id})" title="Editar"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+          <button class="btn btn-sm btn-ghost" onclick="deleteRol(${r.id})" title="Eliminar" ${['Administrador','Usuario'].includes(r.nombre)?'disabled title="No puedes eliminar roles del sistema"':''}><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
         </td>
       </tr>
     `;
@@ -1812,11 +1843,11 @@ function openRolModal(){
   open('ovTipoRol');
 }
 
-function openEditarRol(id,nombre){
+function openEditarRol(id){
   editRolId=id;
   const rol=ROLES.find(r=>r.id===id);
   $('rolModalTitle').textContent='Editar rol';
-  $('rolNombre').value=nombre;
+  $('rolNombre').value=rol?.nombre||'';
   $('rolDpto').value=rol?.departamento||'Gerencia';
   $('rolDesc').value=rol?.descripcion||'';
   open('ovTipoRol');
@@ -1873,7 +1904,8 @@ async function saveRol(){
   }
 }
 
-async function deleteRol(id,nombre){
+async function deleteRol(id){
+  const nombre=ROLES.find(r=>r.id===id)?.nombre||'';
   if(!confirm(`¿Eliminar rol "${nombre}"? Esta acción no se puede deshacer.`))return;
 
   const res=await api(`/api/roles/${id}`,'DELETE');
@@ -1914,7 +1946,7 @@ function renderPermisos(){
     <td><strong>Guardar / eliminar</strong></td>
     ${areas.map(a=>`<td style="text-align:center;white-space:nowrap">
       <button class="btn btn-sm btn-primary" onclick="guardarPermisosArea('${a}')" title="Guardar permisos de ${a}">💾 Guardar</button>
-      <button class="btn btn-sm btn-ghost" onclick="eliminarAreaAcceso('${a}')" title="Eliminar área">🗑️</button>
+      <button class="btn btn-sm btn-ghost" onclick="eliminarAreaAcceso('${a}')" title="Eliminar área"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
     </td>`).join('')}
     <td></td>
   </tr></tfoot></table></div>`;
@@ -2029,18 +2061,20 @@ function renderMant(){
     return`<tr>
       <td data-label="Equipo"><div class="av-cell">
         <div class="tipo-av">${TIPO_ICON[m.equipo_tipo]||'📦'}</div>
-        <div class="name">${m.equipo_nombre}</div>
+        <div class="name">${escapeHtml(m.equipo_nombre)}</div>
       </div></td>
       <td data-label="Tipo"><span class="bs ${bsClass(m.tipo)}">${bsLabel(m.tipo)}</span></td>
-      <td data-label="Descripción" style="max-width:180px;font-size:12px;color:var(--text2)">${(m.descripcion||'').slice(0,70)}${(m.descripcion||'').length>70?'…':''}</td>
+      <td data-label="Descripción" style="max-width:180px;font-size:12px;color:var(--text2)">${escapeHtml((m.descripcion||'').slice(0,70))}${(m.descripcion||'').length>70?'…':''}</td>
       <td data-label="Fecha" class="mono">${fmtDate(m.fecha)}</td>
-      <td data-label="Técnico" style="color:var(--text3)">${m.tecnico||'—'}</td>
+      <td data-label="Técnico" style="color:var(--text3)">${escapeHtml(m.tecnico)||'—'}</td>
       <td data-label="Costo" class="mono">${m.costo?fmt(m.costo):'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(m.estado)}">${bsLabel(m.estado)}</span></td>
       <td data-label="Próx. Revisión" class="mono" style="color:${overdue?'var(--red)':'var(--text3)'}">${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMant(${m.id})">✏️</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMant(${m.id})">🗑️</button>
+        ${m.estado!=='completado'&&m.estado!=='cancelado'?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})"><svg class="icon icon-check"><use href="#icon-check"/></svg></button>`:''}
+        <button class="btn btn-ghost btn-icon btn-sm" title="Línea de tiempo del equipo" onclick="openMantTimeline(${m.equipo_id})"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg></button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMant(${m.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMant(${m.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;}).join('');
   
@@ -2070,7 +2104,7 @@ function openMantModal(equipoId=null){
   $('mTipo').value='preventivo';$('mEst').value='completado';$('mFecha').value=TODAY;
   // Populate equipo select
   const sel=$('mEquipo');
-  sel.innerHTML='<option value="">Seleccionar equipo…</option>'+EQ.map(e=>`<option value="${e.id}">${e.nombre} (${e.tipo_nombre||e.tipo})</option>`).join('');
+  sel.innerHTML='<option value="">Seleccionar equipo…</option>'+EQ.map(e=>`<option value="${e.id}">${escapeHtml(e.nombre)} (${escapeHtml(e.tipo_nombre||e.tipo)})</option>`).join('');
   if(equipoId)sel.value=equipoId;
   open('ovMant');
 }
@@ -2078,7 +2112,7 @@ function editMant(id){
   const m=MANTS.find(x=>x.id===id);if(!m)return;
   editMantId=id;$('mantModalTitle').textContent='Editar mantenimiento';$('mantModalSub').textContent=m.equipo_nombre;
   const sel=$('mEquipo');
-  sel.innerHTML='<option value="">Seleccionar equipo…</option>'+EQ.map(e=>`<option value="${e.id}">${e.nombre} (${e.tipo_nombre||e.tipo})</option>`).join('');
+  sel.innerHTML='<option value="">Seleccionar equipo…</option>'+EQ.map(e=>`<option value="${e.id}">${escapeHtml(e.nombre)} (${escapeHtml(e.tipo_nombre||e.tipo)})</option>`).join('');
   sel.value=m.equipo_id;$('mTipo').value=m.tipo;$('mEst').value=m.estado;
   $('mDesc').value=m.descripcion;$('mFecha').value=m.fecha;$('mTec').value=m.tecnico||'';
   $('mCosto').value=m.costo||'';$('mProx').value=m.proxima_revision||'';
@@ -2111,6 +2145,8 @@ async function saveMant(){
     isSubmitting=false;
     btn.disabled=false;
     btn.textContent='Registrar mantenimiento';
+    // Si se abrió desde la hoja de vida o la línea de tiempo, retomar esa vista
+    if(window._mantSaveHook){const hook=window._mantSaveHook;window._mantSaveHook=null;await hook();}
   }catch(e){
     isSubmitting=false;
     btn.disabled=false;
@@ -2137,7 +2173,7 @@ async function openHV(equipoId){
     <div class="mant-info-card"><div class="mic-label">Estado</div><div class="mic-val"><span class="bs ${bsClass(e.estado)}">${bsLabel(e.estado)}</span></div></div>
     <div class="mant-info-card"><div class="mic-label">Valor</div><div class="mic-val mono">${fmt(e.valor)}</div></div>
     <div class="mant-info-card"><div class="mic-label">Adquisición</div><div class="mic-val">${fmtDate(e.fecha_adquisicion)}</div></div>
-    <div class="mant-info-card"><div class="mic-label">Ubicación</div><div class="mic-val">${e.ubicacion||'—'}</div></div>
+    <div class="mant-info-card"><div class="mic-label">Ubicación</div><div class="mic-val">${escapeHtml(e.ubicacion)||'—'}</div></div>
   </div>`;
   renderHvAvatar(e.foto_url);
   $('hvAdjuntoInput').value='';
@@ -2184,7 +2220,7 @@ function renderAdjuntos(list){
         ${body}
         <div style="padding:6px 8px;display:flex;flex-direction:column;gap:4px">
           <div style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</div>
-          <button class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteAdjunto(${a.id})">🗑️</button>
+          <button class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteAdjunto(${a.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
         </div>
       </div>`;
   }).join('')+'</div>';
@@ -2238,27 +2274,35 @@ let _hvEventsCache=[];
 async function refreshHV(){
   const [hvs,mants,resps]=await Promise.all([api('/api/equipos/'+curHVId+'/hoja_vida'),api('/api/equipos/'+curHVId+'/mantenimientos'),api('/api/equipos/'+curHVId+'/historial-responsables')]);
   _hvEventsCache=hvs;
-  // Mants section
+  // Mants section — misma línea de tiempo visual que el historial de eventos
   const hmDiv=$('hvMants');
   if(!mants.length){hmDiv.innerHTML='<div class="empty" style="padding:20px"><div class="empty-icon">🔧</div><h3>Sin mantenimientos registrados</h3></div>'}
-  else{hmDiv.innerHTML='<div style="display:flex;flex-direction:column;gap:8px">'+mants.map(m=>`
-    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;display:flex;align-items:flex-start;gap:12px">
-      <div style="font-size:20px">${m.tipo==='preventivo'?'🛡️':'🔧'}</div>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-          <span class="bs ${bsClass(m.tipo)}">${bsLabel(m.tipo)}</span>
-          <span class="bs ${bsClass(m.estado)}">${bsLabel(m.estado)}</span>
+  else{hmDiv.innerHTML='<div class="hv-tl">'+mants.map(m=>{
+    const overdue=m.proxima_revision&&m.proxima_revision<TODAY&&m.estado!=='completado';
+    const puedeCompletar=m.estado!=='completado'&&m.estado!=='cancelado';
+    return`
+    <div class="hv-item hv-mant-${m.tipo==='correctivo'?'correctivo':'preventivo'}">
+      <div class="hv-card">
+        <div class="hv-card-top">
+          <div style="min-width:0">
+            <h4>${m.tipo==='preventivo'?'🛡️':m.tipo==='correctivo'?'🔧':'🔍'} ${bsLabel(m.tipo)}</h4>
+            ${m.descripcion?`<p>${escapeHtml(m.descripcion)}</p>`:''}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="bs ${bsClass(m.estado)} bs-xs">${bsLabel(m.estado)}</span>
+            ${puedeCompletar?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})"><svg class="icon icon-check"><use href="#icon-check"/></svg></button>`:''}
+            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMantFromHV(${m.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMantFromHV(${m.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
+          </div>
         </div>
-        <div style="font-size:13px;font-weight:600;color:var(--text)">${m.descripcion}</div>
         <div class="hv-meta">
           <span>📅 ${fmtDate(m.fecha)}</span>
-          ${m.tecnico?`<span>👤 ${m.tecnico}</span>`:''}
+          ${m.tecnico?`<span>👤 ${escapeHtml(m.tecnico)}</span>`:''}
           ${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}
-          ${m.proxima_revision?`<span style="color:${m.proxima_revision<TODAY?'var(--red)':'var(--teal)'}">🔄 Próx: ${fmtDate(m.proxima_revision)}</span>`:''}
+          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">🔄 Próx: ${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</span>`:''}
         </div>
       </div>
-      <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMantFromHV(${m.id})">🗑️</button>
-    </div>`).join('')+'</div>'}
+    </div>`;}).join('')+'</div>'}
   // Timeline: eventos HV + préstamos individuales + préstamos masivos mezclados por fecha
   const tlDiv=$('hvTimeline');
   const hvIcons={adquisicion:'🟢',mantenimiento:'🟡',reparacion:'🔴',proceso:'🔵',otro:'⚪'};
@@ -2272,18 +2316,18 @@ async function refreshHV(){
       <div class="hv-card">
         <div class="hv-card-top">
           <div>
-            <h4>${hvIcons[h.tipo]||'⚪'} ${h.titulo}</h4>
-            ${h.descripcion?`<p>${h.descripcion}</p>`:''}
+            <h4>${hvIcons[h.tipo]||'⚪'} ${escapeHtml(h.titulo)}</h4>
+            ${h.descripcion?`<p>${escapeHtml(h.descripcion)}</p>`:''}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <span class="bs ${bsClass(h.tipo)} bs-xs">${bsLabel(h.tipo)}</span>
-            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editHV(${h.id})">✏️</button>
-            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delHV(${h.id})">🗑️</button>
+            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editHV(${h.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delHV(${h.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
           </div>
         </div>
         <div class="hv-meta">
           <span>📅 ${fmtDate(h.fecha)}</span>
-          ${h.responsable?`<span>👤 ${h.responsable}</span>`:''}
+          ${h.responsable?`<span>👤 ${escapeHtml(h.responsable)}</span>`:''}
         </div>
       </div>
     </div>`;}
@@ -2293,8 +2337,8 @@ async function refreshHV(){
         <div class="hv-card-top">
           <div>
             <h4>📤 Préstamo${esMasivo?' masivo':''}</h4>
-            <div style="font-size:12px;color:var(--text2);margin-top:2px">👤 ${l.usuario_nombre||'—'}${l.departamento?` · ${l.departamento}`:''}</div>
-            ${l.notas?`<p style="margin-top:4px;font-size:12px">${l.notas}</p>`:''}
+            <div style="font-size:12px;color:var(--text2);margin-top:2px">👤 ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>
+            ${l.notas?`<p style="margin-top:4px;font-size:12px">${escapeHtml(l.notas)}</p>`:''}
           </div>
           <span class="bs ${bsClass(l.estado)} bs-xs" style="flex-shrink:0">${bsLabel(l.estado)}</span>
         </div>
@@ -2315,9 +2359,9 @@ async function refreshHV(){
       return`<div style="padding:10px 12px;background:${isActual?'var(--surface2)':'var(--surface)'};border:1px solid ${isActual?'var(--blue)':'var(--border)'};border-radius:8px;border-left:3px solid ${isActual?'var(--blue)':'var(--text3)'};display:flex;gap:10px;align-items:flex-start">
         <div style="width:6px;height:6px;border-radius:50%;background:${isActual?'var(--green)':'var(--text3)'};margin-top:5px;flex-shrink:0"></div>
         <div style="flex:1;min-width:0">
-          <div style="font-weight:600;color:var(--text);font-size:13px">${item.responsable}</div>
+          <div style="font-weight:600;color:var(--text);font-size:13px">${escapeHtml(item.responsable)}</div>
           <div style="font-size:11px;color:var(--text3);margin-top:2px">Desde: ${fmtDate(item.fecha)}</div>
-          ${item.notas?`<div style="font-size:11px;background:var(--surface3);padding:4px 6px;border-radius:4px;color:var(--text2);margin-top:4px">${item.notas}</div>`:''}
+          ${item.notas?`<div style="font-size:11px;background:var(--surface3);padding:4px 6px;border-radius:4px;color:var(--text2);margin-top:4px">${escapeHtml(item.notas)}</div>`:''}
         </div>
         ${isActual?`<div style="background:var(--green-soft);color:var(--green);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;white-space:nowrap">ACTUAL</div>`:''}
       </div>`;
@@ -2332,23 +2376,23 @@ function _buildHVPrintHTML(e,timelineItems,mants,resps,adjuntos){
     <div><div class="l">Estado</div><div class="v">${bsLabel(e.estado)}</div></div>
     <div><div class="l">Valor</div><div class="v">${fmt(e.valor)}</div></div>
     <div><div class="l">Adquisición</div><div class="v">${fmtDate(e.fecha_adquisicion)}</div></div>
-    <div><div class="l">Ubicación</div><div class="v">${e.ubicacion||'—'}</div></div>
+    <div><div class="l">Ubicación</div><div class="v">${escapeHtml(e.ubicacion)||'—'}</div></div>
   </div>`;
   const respHtml=!resps.length?'<div class="hvp-empty">Sin historial de responsables</div>':resps.map(r=>`
-    <div class="hvp-row"><div class="t">${r.responsable}${r.estado==='actual'?' · ACTUAL':''}</div><div class="d">Desde: ${fmtDate(r.fecha)}</div>${r.notas?`<div class="d">${r.notas}</div>`:''}</div>`).join('');
+    <div class="hvp-row"><div class="t">${escapeHtml(r.responsable)}${r.estado==='actual'?' · ACTUAL':''}</div><div class="d">Desde: ${fmtDate(r.fecha)}</div>${r.notas?`<div class="d">${escapeHtml(r.notas)}</div>`:''}</div>`).join('');
   const mantsHtml=!mants.length?'<div class="hvp-empty">Sin mantenimientos registrados</div>':mants.map(m=>`
-    <div class="hvp-row"><div class="t">${m.tipo==='preventivo'?'🛡️':'🔧'} ${bsLabel(m.tipo)} · ${bsLabel(m.estado)}</div><div class="d">${m.descripcion||''}</div>
-    <div class="m"><span>📅 ${fmtDate(m.fecha)}</span>${m.tecnico?`<span>👤 ${m.tecnico}</span>`:''}${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}${m.proxima_revision?`<span>🔄 Próx: ${fmtDate(m.proxima_revision)}</span>`:''}</div></div>`).join('');
+    <div class="hvp-row"><div class="t">${m.tipo==='preventivo'?'🛡️':'🔧'} ${bsLabel(m.tipo)} · ${bsLabel(m.estado)}</div><div class="d">${escapeHtml(m.descripcion)||''}</div>
+    <div class="m"><span>📅 ${fmtDate(m.fecha)}</span>${m.tecnico?`<span>👤 ${escapeHtml(m.tecnico)}</span>`:''}${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}${m.proxima_revision?`<span>🔄 Próx: ${fmtDate(m.proxima_revision)}</span>`:''}</div></div>`).join('');
   const tlHtml=!timelineItems.length?'<div class="hvp-empty">Sin eventos registrados</div>':timelineItems.map(item=>{
-    if(item._t==='hv'){const h=item._h;return`<div class="hvp-row"><div class="t">${hvIcons[h.tipo]||'⚪'} ${h.titulo} (${bsLabel(h.tipo)})</div>${h.descripcion?`<div class="d">${h.descripcion}</div>`:''}<div class="m"><span>📅 ${fmtDate(h.fecha)}</span>${h.responsable?`<span>👤 ${h.responsable}</span>`:''}</div></div>`;}
+    if(item._t==='hv'){const h=item._h;return`<div class="hvp-row"><div class="t">${hvIcons[h.tipo]||'⚪'} ${escapeHtml(h.titulo)} (${bsLabel(h.tipo)})</div>${h.descripcion?`<div class="d">${escapeHtml(h.descripcion)}</div>`:''}<div class="m"><span>📅 ${fmtDate(h.fecha)}</span>${h.responsable?`<span>👤 ${escapeHtml(h.responsable)}</span>`:''}</div></div>`;}
     const l=item._l;const esMasivo=item._t==='masivo';
-    return`<div class="hvp-row"><div class="t">📤 Préstamo${esMasivo?' masivo':''} · ${bsLabel(l.estado)}</div><div class="d">👤 ${l.usuario_nombre||'—'}${l.departamento?` · ${l.departamento}`:''}</div>${l.notas?`<div class="d">${l.notas}</div>`:''}<div class="m"><span>📅 ${fmtDate(l.fecha_prestamo)}</span>${l.fecha_devolucion_esperada?`<span>⏳ Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}</div></div>`;
+    return`<div class="hvp-row"><div class="t">📤 Préstamo${esMasivo?' masivo':''} · ${bsLabel(l.estado)}</div><div class="d">👤 ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>${l.notas?`<div class="d">${escapeHtml(l.notas)}</div>`:''}<div class="m"><span>📅 ${fmtDate(l.fecha_prestamo)}</span>${l.fecha_devolucion_esperada?`<span>⏳ Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}</div></div>`;
   }).join('');
-  const adjHtml=!adjuntos.length?'':`<div class="hvp-sec"><h2>📎 Adjuntos</h2><div class="hvp-adj">${adjuntos.map(a=>`<span>${ADJUNTO_LABELS[a.tipo]||ADJUNTO_LABELS.otro}: ${a.nombre_archivo||(a.url||'').split('/').pop()}</span>`).join('')}</div></div>`;
+  const adjHtml=!adjuntos.length?'':`<div class="hvp-sec"><h2>📎 Adjuntos</h2><div class="hvp-adj">${adjuntos.map(a=>`<span>${ADJUNTO_LABELS[a.tipo]||ADJUNTO_LABELS.otro}: ${escapeHtml(a.nombre_archivo||(a.url||'').split('/').pop())}</span>`).join('')}</div></div>`;
   return`<div class="hvp-page">
     <div class="hvp-head">
       ${e.foto_url?`<img src="${e.foto_url}" alt="">`:''}
-      <div><h1>${e.nombre}</h1><p>${e.tipo_nombre||e.tipo||''} · ${[e.marca,e.modelo].filter(Boolean).join(' ')} · Serial: ${e.serial||'—'}</p></div>
+      <div><h1>${escapeHtml(e.nombre)}</h1><p>${escapeHtml(e.tipo_nombre||e.tipo||'')} · ${escapeHtml([e.marca,e.modelo].filter(Boolean).join(' '))} · Serial: ${escapeHtml(e.serial)||'—'}</p></div>
     </div>
     ${metaHtml}
     ${adjHtml}
@@ -2389,6 +2433,97 @@ async function delMantFromHV(id){
     exito:'Mantenimiento eliminado',
     onOk:async()=>{await _refreshMants();DASH=computeDash();await refreshHV();renderDashboard();}
   });
+}
+function editMantFromHV(id){
+  close('ovHV');
+  editMant(id);
+  window._mantSaveHook=async()=>{await refreshHV();open('ovHV')};
+}
+// Marca un mantenimiento como completado sin abrir el formulario completo
+async function quickCompleteMant(id){
+  const m=MANTS.find(x=>x.id===id);
+  if(!m)return;
+  const data={equipo_id:m.equipo_id,tipo:m.tipo,descripcion:m.descripcion,fecha:m.fecha,
+    tecnico:m.tecnico||'',costo:m.costo||0,estado:'completado',proxima_revision:m.proxima_revision||null};
+  const res=await api('/api/mantenimientos/'+id,'PUT',data);
+  if(res.error){toast(res.error,'err');return}
+  toast('Mantenimiento marcado como completado','ok');
+  await _refreshMants();DASH=computeDash();renderDashboard();renderMant();
+  if($('ovHV').classList.contains('open'))await refreshHV();
+  if($('ovMantTimeline').classList.contains('open'))await openMantTimeline(_mantTlEquipoId);
+}
+
+/* ════════════════════════════════════════════════════
+   LÍNEA DE TIEMPO DE MANTENIMIENTOS (por equipo)
+════════════════════════════════════════════════════ */
+let _mantTlEquipoId=null;
+async function openMantTimeline(equipoId){
+  _mantTlEquipoId=equipoId;
+  const e=EQ.find(x=>x.id===equipoId);
+  $('mantTlSub').textContent=e?`${e.nombre} · ${e.tipo_nombre||e.tipo||''}`:'Historial cronológico del equipo';
+  $('mantTlContent').innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon">⏳</div><h3>Cargando…</h3></div>';
+  open('ovMantTimeline');
+  const r=await api('/api/equipos/'+equipoId+'/mantenimientos');
+  renderMantTimeline(Array.isArray(r)?r:[]);
+}
+function renderMantTimeline(mants){
+  const div=$('mantTlContent');
+  if(!mants.length){
+    div.innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon">🔧</div><h3>Sin mantenimientos registrados</h3><p>Usa "+ Nuevo" para registrar el primero</p></div>';
+    return;
+  }
+  const sorted=[...mants].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+  div.innerHTML='<div class="hv-tl">'+sorted.map(m=>{
+    const overdue=m.proxima_revision&&m.proxima_revision<TODAY&&m.estado!=='completado';
+    const puedeCompletar=m.estado!=='completado'&&m.estado!=='cancelado';
+    return`
+    <div class="hv-item hv-mant-${m.tipo==='correctivo'?'correctivo':'preventivo'}">
+      <div class="hv-card">
+        <div class="hv-card-top">
+          <div style="min-width:0">
+            <h4>${m.tipo==='preventivo'?'🛡️':m.tipo==='correctivo'?'🔧':'🔍'} ${bsLabel(m.tipo)}</h4>
+            ${m.descripcion?`<p>${escapeHtml(m.descripcion)}</p>`:''}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="bs ${bsClass(m.estado)} bs-xs">${bsLabel(m.estado)}</span>
+            ${puedeCompletar?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})">✅</button>`:''}
+            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMantFromTimeline(${m.id})">✏️</button>
+            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMantFromTimeline(${m.id})">🗑️</button>
+          </div>
+        </div>
+        <div class="hv-meta">
+          <span>📅 ${fmtDate(m.fecha)}</span>
+          ${m.tecnico?`<span>👤 ${m.tecnico}</span>`:''}
+          ${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}
+          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">🔄 Próx: ${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</span>`:''}
+        </div>
+      </div>
+    </div>`;}).join('')+'</div>';
+}
+function openMantFromTimeline(){
+  const eqId=_mantTlEquipoId;
+  close('ovMantTimeline');
+  openMantModal(eqId);
+  window._mantSaveHook=async()=>{await openMantTimeline(eqId)};
+}
+function editMantFromTimeline(id){
+  const eqId=_mantTlEquipoId;
+  close('ovMantTimeline');
+  editMant(id);
+  window._mantSaveHook=async()=>{await openMantTimeline(eqId)};
+}
+async function delMantFromTimeline(id){
+  const eqId=_mantTlEquipoId;
+  await apiDelete('/api/mantenimientos/'+id,{
+    confirmar:'¿Eliminar este mantenimiento?',
+    exito:'Mantenimiento eliminado',
+    onOk:async()=>{await _refreshMants();DASH=computeDash();renderDashboard();renderMant();await openMantTimeline(eqId);}
+  });
+}
+function openMantTimelineFromHV(){
+  const eqId=curHVId;
+  close('ovHV');
+  openMantTimeline(eqId);
 }
 async function delHV(id){
   await apiDelete('/api/hoja_vida/'+id,{
@@ -2488,19 +2623,19 @@ function renderUsr(){
     const rol=ROLES.find(r=>r.id===u.rol_id);
     return `<tr>
       <td data-label="Nombre"><div class="av-cell">
-        <div class="av" style="background:${AV_COLORS[i%AV_COLORS.length]}">${(u.nombre||'?').charAt(0)}</div>
-        <div class="name">${u.nombre}</div>
+        <div class="av" style="background:${AV_COLORS[i%AV_COLORS.length]}">${escapeHtml((u.nombre||'?').charAt(0))}</div>
+        <div class="name">${escapeHtml(u.nombre)}</div>
       </div></td>
-      <td data-label="Email" style="color:var(--text3)">${u.email}</td>
-      <td data-label="Notif.Email" style="color:var(--text3);font-size:13px">${u.notification_email||'—'}</td>
-      <td data-label="Cargo"><span style="font-size:11px;background:var(--blue-soft);color:var(--blue);padding:4px 8px;border-radius:6px;display:inline-block">${rol?.nombre||'—'}</span></td>
-      <td data-label="Departamento">${u.departamento||'—'}</td>
-      <td data-label="Teléfono" class="mono">${u.telefono||'—'}</td>
+      <td data-label="Email" style="color:var(--text3)">${escapeHtml(u.email)}</td>
+      <td data-label="Notif.Email" style="color:var(--text3);font-size:13px">${escapeHtml(u.notification_email)||'—'}</td>
+      <td data-label="Cargo"><span style="font-size:11px;background:var(--blue-soft);color:var(--blue);padding:4px 8px;border-radius:6px;display:inline-block">${escapeHtml(rol?.nombre)||'—'}</span></td>
+      <td data-label="Departamento">${escapeHtml(u.departamento)||'—'}</td>
+      <td data-label="Teléfono" class="mono">${escapeHtml(u.telefono)||'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(u.estado)}">${bsLabel(u.estado)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-ghost btn-icon btn-sm" title="Historial de equipos" onclick="showHistorialEquiposUsuario(${u.id})">📜</button>
-        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editUsr(${u.id})">✏️</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delUsr(${u.id})">🗑️</button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Historial de equipos" onclick="showHistorialEquiposUsuario(${u.id})"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg></button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editUsr(${u.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg></button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delUsr(${u.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;
   }).join('');
@@ -2522,17 +2657,28 @@ function renderUsr(){
     if(paginationContainer) paginationContainer.remove();
   }
 }
+// Un responsable sin password queda con area_acceso='sin_acceso' (ver AREA_SIN_ACCESO
+// en app.py): nunca entra al aplicativo. El checkbox "Dar acceso" controla si se
+// piden/muestran contraseña y área de acceso.
+function toggleAccesoFields(){
+  const tiene = $('uTieneAcceso')?.checked;
+  const passRow = $('uPassRow');
+  const areaRow = $('uAreaAccesoRow');
+  if(passRow) passRow.style.display = tiene ? '' : 'none';
+  if(areaRow) areaRow.style.display = tiene ? '' : 'none';
+}
+
 function openUsrModal(){
   editUsrId=null;
   $('usrModalTitle').textContent='Nuevo responsable';
-  
+
   // Limpiar TODOS los campos explícitamente
   const uNom = $('uNom');
   const uEmail = $('uEmail');
   const uPass = $('uPass');
   const uDpto = $('uDpto');
   const uTel = $('uTel');
-  
+
   if(uNom) uNom.value='';
   if(uEmail) uEmail.value='';
   if(uPass) uPass.value='';
@@ -2540,12 +2686,14 @@ function openUsrModal(){
   if(uTel) uTel.value='';
   const uNotifEmail=$('uNotifEmail');
   if(uNotifEmail) uNotifEmail.value='';
-  
+
   $('uPassLabel').textContent='Contraseña * (min. 6 caracteres)';
-  $('uPass').required=true;
   $('uEst').value='activo';
   $('uRol').value='';
+  // Por defecto un responsable nuevo NO tiene acceso al sistema (es el caso más común).
+  $('uTieneAcceso').checked=false;
   _fillAreaAccesoSelect('admin');
+  toggleAccesoFields();
 
   // Llenar select de roles
   const rolSel=$('uRol');
@@ -2556,7 +2704,7 @@ function openUsrModal(){
     opt.textContent=r.nombre;
     rolSel.appendChild(opt);
   });
-  
+
   open('ovUsr');
 }
 
@@ -2569,12 +2717,14 @@ function editUsr(id){
   $('uEmail').value=u.email;
   $('uPass').value='';  // Empty password field - only update if provided
   $('uPassLabel').textContent='Contraseña (dejar vacío para no cambiar)';
-  $('uPass').required=false;
   $('uDpto').value=u.departamento||'';
   $('uTel').value=u.telefono||'';
   $('uNotifEmail').value=u.notification_email||'';
   $('uEst').value=u.estado;
+  const teniaAcceso = !!(u.area_acceso && u.area_acceso!=='sin_acceso');
+  $('uTieneAcceso').checked=teniaAcceso;
   _fillAreaAccesoSelect(u.area_acceso||'admin');
+  toggleAccesoFields();
 
   // Llenar y seleccionar cargo
   const rolSel=$('uRol');
@@ -2586,10 +2736,10 @@ function editUsr(id){
     if(u.rol_id===r.id)opt.selected=true;
     rolSel.appendChild(opt);
   });
-  
+
   // Actualizar departamento según rol seleccionado
   updateDptoFromRol();
-  
+
   open('ovUsr');
 }
 function updateDptoFromRol(){
@@ -2607,31 +2757,42 @@ async function saveUsr(){
   const nombre = document.getElementById('uNom')?.value.trim() || '';
   const email = document.getElementById('uEmail')?.value.trim() || '';
   const password = document.getElementById('uPass')?.value.trim() || '';
+  const tieneAcceso = $('uTieneAcceso')?.checked || false;
   const rolId = parseInt(document.getElementById('uRol')?.value || '0');
   const selectedRol = ROLES.find(r=>r.id===rolId);
   const departamento = selectedRol?.departamento || '';
-  
+  const usrActual = editUsrId ? USR.find(x=>x.id===editUsrId) : null;
+  const teniaAcceso = !!(usrActual && usrActual.area_acceso && usrActual.area_acceso!=='sin_acceso');
+
   // Validaciones
   if(!nombre) { toast('❌ Falta: Nombre completo','err'); return; }
   if(!email) { toast('❌ Falta: Email','err'); return; }
-  if(!editUsrId && !password) { toast('❌ Falta: Contraseña (mín 6 caracteres)','err'); return; }
+  if(tieneAcceso && !editUsrId && !password) { toast('❌ Falta: Contraseña (mín 6 caracteres)','err'); return; }
+  if(tieneAcceso && password && password.length<6) { toast('❌ La contraseña debe tener al menos 6 caracteres','err'); return; }
   if(!rolId) { toast('❌ Falta: Cargo','err'); return; }
   if(!departamento) { toast('❌ El cargo no tiene departamento','err'); return; }
-  
+
   const data = {
-    nombre, email, password,
+    nombre, email,
     departamento,
     telefono: document.getElementById('uTel')?.value.trim() || '',
     notification_email: document.getElementById('uNotifEmail')?.value.trim() || '',
     estado: document.getElementById('uEst')?.value || 'activo',
     rol_id: rolId
   };
-  // Solo un admin puede asignar el área de acceso — el backend rechaza el campo
-  // si lo envía cualquier otra sesión, así que ni se incluye en ese caso.
-  if(!CURRENT_USER||CURRENT_USER.area_acceso==='admin'){
-    data.area_acceso=document.getElementById('uAreaAcceso')?.value||'admin';
+  if(tieneAcceso){
+    // Al crear siempre viene con valor (validado arriba); al editar, vacío = no cambiarla.
+    if(password) data.password = password;
+    // Solo un admin puede asignar el área de acceso — el backend rechaza el campo
+    // si lo envía cualquier otra sesión, así que ni se incluye en ese caso.
+    if(!CURRENT_USER||CURRENT_USER.area_acceso==='admin'){
+      data.area_acceso=document.getElementById('uAreaAcceso')?.value||'admin';
+    }
+  } else if(editUsrId && teniaAcceso){
+    // Se le está quitando el acceso que ya tenía: vuelve a ser responsable simple.
+    data.quitar_acceso = true;
   }
-  
+
   isSubmitting = true;
   const btn = document.getElementById('saveUsrBtn');
   btn.disabled = true;
@@ -2693,7 +2854,7 @@ function renderDocumentos(){
   const sel=$('docUsrSelect');
   const current=sel.value;
   sel.innerHTML='<option value="">Seleccionar usuario…</option>'+
-    [...USR].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(u=>`<option value="${u.id}">${u.nombre}</option>`).join('');
+    [...USR].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(u=>`<option value="${u.id}">${escapeHtml(u.nombre)}</option>`).join('');
   sel.value=current;
 }
 
@@ -2727,7 +2888,7 @@ async function onDocUsrChange(){
 
   const ftDocTipo=$('ftDocTipo');
   ftDocTipo.innerHTML='<option value="">Todos los tipos</option>'+
-    tipos.map(t=>`<option value="${t.id}">${t.nombre}</option>`).join('');
+    tipos.map(t=>`<option value="${t.id}">${escapeHtml(t.nombre)}</option>`).join('');
 
   await refreshDocumentosHistorial();
 }
@@ -2744,9 +2905,9 @@ function renderCamposDocumento(){
     fg.className='fg';
     const inputType=c.tipo==='textarea'?'textarea':(c.tipo||'text');
     const inputHtml=inputType==='textarea'
-      ? `<textarea id="docCampo_${c.key}" placeholder="${c.label||c.key}"></textarea>`
-      : `<input id="docCampo_${c.key}" type="${inputType}" placeholder="${c.label||c.key}">`;
-    fg.innerHTML=`<label>${c.label||c.key}</label>${inputHtml}`;
+      ? `<textarea id="docCampo_${c.key}" placeholder="${escapeHtml(c.label||c.key)}"></textarea>`
+      : `<input id="docCampo_${c.key}" type="${inputType}" placeholder="${escapeHtml(c.label||c.key)}">`;
+    fg.innerHTML=`<label>${escapeHtml(c.label||c.key)}</label>${inputHtml}`;
     cont.appendChild(fg);
     const valorActual=u?.[c.key];
     if(valorActual!=null && valorActual!=='') $('docCampo_'+c.key).value=valorActual;
@@ -2819,8 +2980,8 @@ function renderDocHistorial(){
     const tipo=TIPOS_DOCUMENTO.find(t=>t.id===d.tipo_documento_id);
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
       <div>
-        <div style="font-size:13px;font-weight:600">${tipo?.nombre||'Documento'}</div>
-        <div style="font-size:11px;color:var(--text3)">${fmtDate(d.generado_en)}${d.generado_por?' · '+d.generado_por:''}</div>
+        <div style="font-size:13px;font-weight:600">${escapeHtml(tipo?.nombre)||'Documento'}</div>
+        <div style="font-size:11px;color:var(--text3)">${fmtDate(d.generado_en)}${d.generado_por?' · '+escapeHtml(d.generado_por):''}</div>
       </div>
       <a href="${d.archivo_url}" target="_blank" class="btn btn-ghost btn-sm">Ver documento</a>
     </div>`;
@@ -2887,20 +3048,20 @@ function renderLicenses(){
     const vencida=l.fecha_caducidad<hoy&&l.estado!=='inactiva';
     const porvencer=l.fecha_caducidad>=hoy&&l.fecha_caducidad<=new Date(new Date().setDate(new Date().getDate()+30)).toISOString().split('T')[0]&&l.estado!=='inactiva';
     return`<tr style="${vencida?'background:rgba(248,113,113,.04)':porvencer?'background:rgba(251,191,36,.04)':''}">
-      <td data-label="Nombre"><strong>${l.nombre}</strong></td>
-      <td data-label="Tipo"><span style="font-size:12px;background:var(--blue-soft);color:var(--blue);padding:4px 8px;border-radius:4px;display:inline-block">${l.tipo}</span></td>
+      <td data-label="Nombre"><strong>${escapeHtml(l.nombre)}</strong></td>
+      <td data-label="Tipo"><span style="font-size:12px;background:var(--blue-soft);color:var(--blue);padding:4px 8px;border-radius:4px;display:inline-block">${escapeHtml(l.tipo)}</span></td>
       <td data-label="Inicio" class="mono">${fmtDate(l.fecha_inicio)}</td>
       <td data-label="Caducidad" class="mono" style="color:${vencida?'var(--red)':porvencer?'var(--amber)':'var(--text3)'}">
         ${fmtDate(l.fecha_caducidad)}
         ${vencida?'<div style="font-size:10px;color:var(--red);font-weight:700">VENCIDA</div>':''}
         ${porvencer?'<div style="font-size:10px;color:var(--amber);font-weight:700">Por vencer</div>':''}
       </td>
-      <td data-label="Proveedor">${l.proveedor||'—'}</td>
+      <td data-label="Proveedor">${escapeHtml(l.proveedor)||'—'}</td>
       <td data-label="Costo" class="mono">${l.costo?fmt(l.costo):'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(l.estado)}">${bsLabel(l.estado)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-warning btn-sm" onclick="openLicenseModal(${l.id})">✏️ Editar</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delLicense(${l.id})">🗑️</button>
+        <button class="btn btn-warning btn-sm" onclick="openLicenseModal(${l.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delLicense(${l.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;}).join('');
   
@@ -3014,7 +3175,6 @@ async function delLicense(id){
    APLICATIVOS
 ════════════════════════════════════════════════════ */
 let currentAppId=null;
-let currentAppPagos=[];
 let editAplicativoId=null;
 
 function clearAplicativoFilters(){
@@ -3054,7 +3214,7 @@ function renderAplicativos(){
   
   const tb=$('aplicativoTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="empty-icon">📱</div><h3>Sin aplicativos</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon">📱</div><h3>Sin aplicativos</h3></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="aplicativo"]');
     if(oldPagination) oldPagination.remove();
@@ -3066,20 +3226,20 @@ function renderAplicativos(){
     const vencido=a.fecha_caducidad<hoy&&a.estado!=='inactivo';
     const porvencer=a.fecha_caducidad>=hoy&&a.fecha_caducidad<=new Date(new Date().setDate(new Date().getDate()+30)).toISOString().split('T')[0]&&a.estado!=='inactivo';
     return`<tr style="${vencido?'background:rgba(248,113,113,.04)':porvencer?'background:rgba(251,191,36,.04)':''}">
-      <td data-label="Nombre"><strong>${a.nombre}</strong></td>
+      <td data-label="Nombre"><strong>${escapeHtml(a.nombre)}</strong></td>
       <td data-label="Próximo Pago" class="mono">${fmtDate(a.fecha_pago)}</td>
       <td data-label="Caducidad" class="mono" style="color:${vencido?'var(--red)':porvencer?'var(--amber)':'var(--text3)'}">
         ${fmtDate(a.fecha_caducidad)}
         ${vencido?'<div style="font-size:10px;color:var(--red);font-weight:700">VENCIDO</div>':''}
         ${porvencer?'<div style="font-size:10px;color:var(--amber);font-weight:700">Por vencer</div>':''}
       </td>
-      <td data-label="Periodicidad"><span style="font-size:12px;background:var(--teal-soft);color:var(--teal);padding:4px 8px;border-radius:4px;display:inline-block">${a.periodicidad}</span></td>
-      <td data-label="Tarjeta"><span style="font-size:12px;background:var(--violet-soft);color:var(--violet);padding:4px 8px;border-radius:4px;display:inline-block;font-family:var(--mono)">${a.tarjeta?'***'+(a.tarjeta+'').slice(-4):'—'}</span></td>
+      <td data-label="Periodicidad"><span style="font-size:12px;background:var(--teal-soft);color:var(--teal);padding:4px 8px;border-radius:4px;display:inline-block">${escapeHtml(a.periodicidad)}</span></td>
+      <td data-label="Tarjeta"><span style="font-size:12px;background:var(--violet-soft);color:var(--violet);padding:4px 8px;border-radius:4px;display:inline-block;font-family:var(--mono)">${a.tarjeta?'***'+escapeHtml((a.tarjeta+'').slice(-4)):'—'}</span></td>
+      <td data-label="Monto" class="mono">${a.monto?fmt(a.monto):'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(a.estado)}">${bsLabel(a.estado)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-secondary btn-sm" onclick="showPagosDetalle(${a.id})">📋 Pagos</button>
-        <button class="btn btn-warning btn-sm" onclick="openAplicativoModal(${a.id})">✏️ Editar</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delAplicativo(${a.id})">🗑️</button>
+        <button class="btn btn-warning btn-sm" onclick="openAplicativoModal(${a.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delAplicativo(${a.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;}).join('');
   
@@ -3103,8 +3263,7 @@ function renderAplicativos(){
 async function openAplicativoModal(app_id=null){
   editAplicativoId=null;
   currentAppId=app_id;
-  currentAppPagos=[];
-  
+
   if(app_id){
     const app=APLICATIVOS.find(a=>a.id===app_id);
     if(!app)return;
@@ -3116,15 +3275,7 @@ async function openAplicativoModal(app_id=null){
     $('aFechaCaducidad').value=app.fecha_caducidad||'';
     $('aPeriodicidad').value=app.periodicidad;
     $('aTarjeta').value=app.tarjeta;
-    
-    // Cargar pagos
-    try{
-      const pagos=await api(`/api/aplicativos/${app_id}/pagos`);
-      currentAppPagos=Array.isArray(pagos)?pagos:[];
-      renderAplicativoPagos();
-    }catch(e){
-      currentAppPagos=[];
-    }
+    $('aMonto').value=app.monto||'';
   }else{
     $('aplicativoModalTitle').textContent='Nuevo Aplicativo';
     $('aplicativoModalSub').textContent='Registrar nuevo aplicativo';
@@ -3133,57 +3284,9 @@ async function openAplicativoModal(app_id=null){
     $('aFechaCaducidad').value='';
     $('aPeriodicidad').value='Mensual';
     $('aTarjeta').value='4184';
-    currentAppPagos=[];
-    renderAplicativoPagos();
+    $('aMonto').value='';
   }
   open('ovAplicativo');
-}
-
-function renderAplicativoPagos(){
-  const container=$('aplicativoPagosContainer');
-  if(!currentAppPagos.length){
-    container.innerHTML=`<div style="text-align:center;color:var(--text3);padding:20px">No hay pagos registrados</div>`;
-    return;
-  }
-  
-  container.innerHTML=`<div style="background:var(--surface2);border-radius:var(--radius-sm);overflow:hidden">
-    ${currentAppPagos.map((p,idx)=>`<div style="padding:12px;border-bottom:${idx<currentAppPagos.length-1?'1px solid var(--border)':'none'};display:flex;justify-content:space-between;align-items:center">
-      <div>
-        <div style="font-size:12px;color:var(--text3)">Pago #${idx+1}</div>
-        <div style="font-size:13px;font-weight:600">${fmtDate(p.fecha_pago)} → ${fmtDate(p.fecha_caducidad)}</div>
-      </div>
-      <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delPago(${p.id})">🗑️</button>
-    </div>`).join('')}
-  </div>`;
-}
-
-async function showPagosDetalle(app_id){
-  try{
-    const app=APLICATIVOS.find(a=>a.id===app_id);
-    if(!app)return;
-    
-    const pagos=await api(`/api/aplicativos/${app_id}/pagos`);
-    const pagosList=Array.isArray(pagos)?pagos:[];
-    
-    $('pagosDetalleTitle').textContent=`Historial de pagos - ${app.nombre}`;
-    const tb=$('pagosDetalleTbody');
-    
-    if(!pagosList.length){
-      tb.innerHTML=`<tr><td colspan="5"><div class="empty" style="padding:30px"><div class="empty-icon">📋</div><h3>Sin pagos registrados</h3></div></td></tr>`;
-    }else{
-      tb.innerHTML=pagosList.map(p=>`<tr>
-        <td data-label="Fecha Pago" class="mono">${fmtDate(p.fecha_pago)}</td>
-        <td data-label="Caducidad" class="mono">${fmtDate(p.fecha_caducidad)}</td>
-        <td data-label="Monto" class="mono">${p.monto?fmt(p.monto):'—'}</td>
-        <td data-label="Método">${p.metodo_pago||'—'}</td>
-        <td data-label="Acciones"><button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delPago(${p.id});location.reload()">🗑️</button></td>
-      </tr>`).join('');
-    }
-    
-    open('ovPagosDetalle');
-  }catch(e){
-    toast('Error al cargar historial de pagos','err');
-  }
 }
 
 async function saveAplicativo(){
@@ -3197,18 +3300,20 @@ async function saveAplicativo(){
   const fecha_caducidad=$('aFechaCaducidad').value;
   const periodicidad=$('aPeriodicidad').value;
   const tarjeta=$('aTarjeta').value;
-  
+  const monto=$('aMonto').value;
+
   if(!nombre||!fecha_pago||!periodicidad||!tarjeta){
     toast('Nombre, fecha de pago, periodicidad y tarjeta son requeridos','err');
     return;
   }
-  
+
   const data={
     nombre:nombre,
     fecha_pago:fecha_pago,
     fecha_caducidad:fecha_caducidad||null,
     periodicidad:periodicidad,
-    tarjeta:tarjeta
+    tarjeta:tarjeta,
+    monto:monto?parseFloat(monto):null
   };
   
   isSubmitting=true;
@@ -3238,70 +3343,6 @@ async function delAplicativo(id){
     exito:'Aplicativo eliminado',
     onOk:async()=>{await _refreshApps();renderAplicativos();renderDashboard();}
   });
-}
-
-function addPagoModal(){
-  $('pFechaPago').value=TODAY;
-  $('pFechaCaducidad').value='';
-  $('pMonto').value='';
-  open('ovAgregarPago');
-}
-
-async function savePago(){
-  const fecha_pago=$('pFechaPago').value;
-  const fecha_caducidad=$('pFechaCaducidad').value;
-  const monto=$('pMonto').value||0;
-  
-  if(!fecha_pago||!fecha_caducidad){
-    toast('Las fechas de pago y caducidad son requeridas','err');
-    return;
-  }
-  
-  if(!currentAppId){
-    toast('Error: No se seleccionó aplicativo','err');
-    return;
-  }
-  
-  const data={
-    fecha_pago:fecha_pago,
-    fecha_caducidad:fecha_caducidad,
-    monto:parseFloat(monto)
-  };
-  
-  try{
-    const res=await api(`/api/aplicativos/${currentAppId}/pagos`,'POST',data);
-    if(res.error){toast(res.error,'err');throw new Error(res.error)}
-    close('ovAgregarPago');
-    
-    // Recargar pagos del aplicativo actual
-    try{
-      const pagos=await api(`/api/aplicativos/${currentAppId}/pagos`);
-      currentAppPagos=Array.isArray(pagos)?pagos:[];
-      renderAplicativoPagos();
-    }catch(e){}
-    
-    toast('Pago agregado correctamente','ok');
-  }catch(e){
-    toast('Error al guardar pago','err');
-  }
-}
-
-async function delPago(pago_id){
-  if(!confirm('¿Eliminar este pago?'))return;
-  
-  try{
-    await api('/api/pagos-aplicativos/'+pago_id,'DELETE');
-    toast('Pago eliminado','info');
-    
-    // Recargar si estamos en modal
-    if(currentAppId){
-      const pagos=await api(`/api/aplicativos/${currentAppId}/pagos`);
-      currentAppPagos=Array.isArray(pagos)?pagos:[];
-      renderAplicativoPagos();
-    }
-  }catch(e){
-    toast('Error al eliminar pago','err');
-  }
 }
 
 /* ════════════════════════════════════════════════════
@@ -3362,20 +3403,20 @@ function renderCelulares(){
       const appLabel=s.app==='whatsapp_business'?'WA Business':'WA Messenger';
       const numColor=s.estado==='bloqueado'?'var(--red)':'var(--blue)';
       const bgColor=s.estado==='bloqueado'?'var(--red-soft)':'var(--blue-soft)';
-      return `<div style="font-size:11px;padding:4px 6px;background:${bgColor};color:${numColor};border-radius:4px;margin-bottom:3px;font-weight:500"><div style="font-size:10px;opacity:0.8">${appLabel}</div>${s.numero}</div>`;
+      return `<div style="font-size:11px;padding:4px 6px;background:${bgColor};color:${numColor};border-radius:4px;margin-bottom:3px;font-weight:500"><div style="font-size:10px;opacity:0.8">${appLabel}</div>${escapeHtml(s.numero)}</div>`;
     }).join('');
     const masIndicador=sims.length>3?`<div style="font-size:10px;color:var(--text3);padding:4px 6px;font-weight:600">+${sims.length-3} más</div>`:'';
     return`<tr>
-      <td data-label="Nombre"><strong>${c.nombre}</strong></td>
-      <td data-label="Marca">${c.marca}</td>
-      <td data-label="IMEI" class="mono">${c.imei}</td>
-      <td data-label="IMEI 2" class="mono">${c.imei2?c.imei2:'—'}</td>
+      <td data-label="Nombre"><strong>${escapeHtml(c.nombre)}</strong></td>
+      <td data-label="Marca">${escapeHtml(c.marca)}</td>
+      <td data-label="IMEI" class="mono">${escapeHtml(c.imei)}</td>
+      <td data-label="IMEI 2" class="mono">${c.imei2?escapeHtml(c.imei2):'—'}</td>
       <td data-label="Números SIM"><div style="max-width:180px">${simsDisplay?simsDisplay+masIndicador:'<span style="color:var(--text3)">—</span>'}</div></td>
       <td data-label="Estado"><span class="bs ${bsClass(c.estado)}">${bsLabel(c.estado)}</span></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-secondary btn-sm" onclick="showSimsDelCelular(${c.id})" title="Ver todas las SIM">📋 SIM</button>
-        <button class="btn btn-warning btn-sm" onclick="openCelularModal(${c.id})">✏️ Editar</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delCelular(${c.id})">🗑️</button>
+        <button class="btn btn-secondary btn-sm" onclick="showSimsDelCelular(${c.id})" title="Ver todas las SIM"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> SIM</button>
+        <button class="btn btn-warning btn-sm" onclick="openCelularModal(${c.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delCelular(${c.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;}).join('');
   
@@ -3489,7 +3530,7 @@ async function showSimsDelCelular(celular_id){
   
   let html=`<div style="display:flex;gap:12px;margin-bottom:16px">
     <button class="btn btn-secondary" style="flex:1;border-bottom:3px solid var(--blue);cursor:pointer" onclick="switchSimTab('actual')">📱 SIM Actuales (${simsActuales.length})</button>
-    <button class="btn btn-secondary" style="flex:1;cursor:pointer" onclick="switchSimTab('historial')">📋 Historial (${historial.length})</button>
+    <button class="btn btn-secondary" style="flex:1;cursor:pointer" onclick="switchSimTab('historial')"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg> Historial (${historial.length})</button>
   </div>`;
   
   // TAB 1: SIM Cards Actuales
@@ -3511,13 +3552,13 @@ async function showSimsDelCelular(celular_id){
       const opColor=operadorColors[s.operador]||'var(--blue)';
       const opColorSoft=operadorColorsSoft[s.operador]||'var(--blue-soft)';
       html+=`<tr>
-        <td data-label="Número" class="mono"><strong>${s.numero}</strong></td>
-        <td data-label="Operador"><span class="bs" style="background:${opColorSoft};color:${opColor}">${s.operador}</span></td>
+        <td data-label="Número" class="mono"><strong>${escapeHtml(s.numero)}</strong></td>
+        <td data-label="Operador"><span class="bs" style="background:${opColorSoft};color:${opColor}">${escapeHtml(s.operador)}</span></td>
         <td data-label="Estado"><span class="bs ${bsClass(s.estado)}">${bsLabel(s.estado)}</span></td>
         <td data-label="App">${s.app==='whatsapp_business'?'WhatsApp Biz':'WhatsApp'}</td>
         <td data-label="Acciones"><div class="act-cell">
-          <button class="btn btn-warning btn-sm" onclick="openSimcardModal(${s.id})">✏️ Editar</button>
-          <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delSimcard(${s.id})">🗑️</button>
+          <button class="btn btn-warning btn-sm" onclick="openSimcardModal(${s.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>
+          <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delSimcard(${s.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
         </div></td>
       </tr>`;
     });
@@ -3552,8 +3593,8 @@ async function showSimsDelCelular(celular_id){
       const opColorSoft=sim?operadorColorsSoft[sim.operador]||'var(--blue-soft)':'var(--text2-soft)';
       
       html+=`<tr>
-        <td data-label="Número" class="mono"><strong>${sim?sim.numero:'[Eliminada]'}</strong></td>
-        <td data-label="Operador"><span class="bs" style="background:${opColorSoft};color:${opColor}">${sim?sim.operador:'N/A'}</span></td>
+        <td data-label="Número" class="mono"><strong>${sim?escapeHtml(sim.numero):'[Eliminada]'}</strong></td>
+        <td data-label="Operador"><span class="bs" style="background:${opColorSoft};color:${opColor}">${sim?escapeHtml(sim.operador):'N/A'}</span></td>
         <td data-label="Fecha Agregada">${fechaAg.toLocaleDateString('es-CO')}<br><small style="color:var(--text3)">${fechaAg.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}</small></td>
         <td data-label="Fecha Removida">${fechaRem?fechaRem.toLocaleDateString('es-CO')+'<br><small style="color:var(--text3)">'+fechaRem.toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})+'</small>':'<span style="color:var(--text3)">—</span>'}</td>
         <td data-label="Duración" style="${statusBg};border-radius:8px;padding:8px;text-align:center">${duracion}</td>
@@ -3644,15 +3685,15 @@ function renderSimcards(){
     const numColor=s.estado==='bloqueado'?'var(--red)':'var(--text)';
     const appLabel=s.app==='whatsapp_business'?'📱 WA Business':'💬 WA Messenger';
     return`<tr>
-      <td data-label="Número" class="mono"><strong style="color:${numColor}">${s.numero}</strong><br><small style="font-size:11px;opacity:0.7">${appLabel}</small></td>
-      <td data-label="Operador"><span style="font-size:12px;background:var(--teal-soft);color:var(--teal);padding:4px 8px;border-radius:4px;display:inline-block">${s.operador}</span></td>
-      <td data-label="Serial" class="mono">${s.serial||'—'}</td>
-      <td data-label="Celular">${cel?cel.nombre:'—'}</td>
+      <td data-label="Número" class="mono"><strong style="color:${numColor}">${escapeHtml(s.numero)}</strong><br><small style="font-size:11px;opacity:0.7">${appLabel}</small></td>
+      <td data-label="Operador"><span style="font-size:12px;background:var(--teal-soft);color:var(--teal);padding:4px 8px;border-radius:4px;display:inline-block">${escapeHtml(s.operador)}</span></td>
+      <td data-label="Serial" class="mono">${escapeHtml(s.serial)||'—'}</td>
+      <td data-label="Celular">${cel?escapeHtml(cel.nombre):'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(s.estado)}">${bsLabel(s.estado)}</span></td>
-      <td data-label="Bloqueos"><button class="btn btn-secondary btn-sm" onclick="showBloqueoDetalle(${s.id})">📋</button></td>
+      <td data-label="Bloqueos"><button class="btn btn-secondary btn-sm" onclick="showBloqueoDetalle(${s.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg></button></td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-warning btn-sm" onclick="openSimcardModal(${s.id})">✏️ Editar</button>
-        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delSimcard(${s.id})">🗑️</button>
+        <button class="btn btn-warning btn-sm" onclick="openSimcardModal(${s.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>
+        <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delSimcard(${s.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
       </div></td>
     </tr>`;}).join('');
   
@@ -3680,7 +3721,7 @@ async function openSimcardModal(sim_id=null){
   
   // Cargar lista de celulares en el select
   const select=$('sCelularId');
-  select.innerHTML='<option value="">Ninguno</option>'+CELULARES.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+  select.innerHTML='<option value="">Ninguno</option>'+CELULARES.map(c=>`<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
   
   if(sim_id){
     const sim=SIMCARDS.find(s=>s.id===sim_id);
@@ -3731,7 +3772,7 @@ function renderSimcardBloqueos(){
     ${currentSimcardBloqueos.map((b,idx)=>`<div style="padding:12px;border-bottom:${idx<currentSimcardBloqueos.length-1?'1px solid var(--border)':'none'}">
       <div style="font-size:12px;color:var(--text3)">Bloqueo #${idx+1}</div>
       <div style="font-size:13px;font-weight:600">${fmtDate(b.fecha_bloqueo)}</div>
-      ${b.razon?`<div style="font-size:12px;color:var(--text3)">Razón: ${b.razon}</div>`:''}
+      ${b.razon?`<div style="font-size:12px;color:var(--text3)">Razón: ${escapeHtml(b.razon)}</div>`:''}
     </div>`).join('')}
   </div>`;
 }
@@ -3752,9 +3793,9 @@ async function showBloqueoDetalle(sim_id){
     }else{
       tb.innerHTML=bloqueosList.map(b=>`<tr>
         <td data-label="Fecha Bloqueo" class="mono">${fmtDate(b.fecha_bloqueo)}</td>
-        <td data-label="Razón">${b.razon||'—'}</td>
-        <td data-label="Notas" style="font-size:12px;color:var(--text3)">${b.notas||'—'}</td>
-        <td data-label="Acciones"><button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delBloqueo(${b.id})">🗑️</button></td>
+        <td data-label="Razón">${escapeHtml(b.razon)||'—'}</td>
+        <td data-label="Notas" style="font-size:12px;color:var(--text3)">${escapeHtml(b.notas)||'—'}</td>
+        <td data-label="Acciones"><button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delBloqueo(${b.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button></td>
       </tr>`).join('');
     }
     
@@ -3961,7 +4002,7 @@ function renderLoan(){
             <span style="font-size:10px;font-weight:700;color:var(--blue);background:rgba(99,179,237,.15);padding:2px 6px;border-radius:4px">MASIVO</span>
           </div>
         </div></td>
-        <td data-label="Responsable">${p.usuario_nombre}<div style="font-size:11px;color:var(--text3)">${p.departamento||''}</div></td>
+        <td data-label="Responsable">${escapeHtml(p.usuario_nombre)}<div style="font-size:11px;color:var(--text3)">${escapeHtml(p.departamento)||''}</div></td>
         <td data-label="Fecha Préstamo" class="mono">${fmtDate(p.fecha_prestamo)}</td>
         <td data-label="Devolver Antes" class="mono" style="color:${overdue?'var(--red)':near?'var(--amber)':'var(--text3)'}">
           ${fmtDate(p.fecha_devolucion_esperada)}
@@ -3971,13 +4012,13 @@ function renderLoan(){
         <td data-label="Devuelto" class="mono">${fmtDate(p.fecha_devolucion_real)}</td>
         <td data-label="Estado"><span class="bs ${overdue?'bs-vencido':bsClass(p.estado,'loan')}">${overdue?'Vencido':bsLabel(p.estado,'loan')}</span></td>
         <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?'✅ Aceptó':'⏳ Pendiente'}</span>${p.firma_url?'<br><span style="font-size:10px;color:var(--teal)">✍ Firmado</span>':''}</td>
-        <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.notas||'—'}</td>
+        <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.notas)||'—'}</td>
         <td data-label="Acciones"><div class="act-cell">
-          <button class="btn btn-primary btn-sm" onclick="viewLoanMasivoItems(${p.id})">👁 Ver equipos</button>
-          ${(p.firma_url||p.firma_devolucion_url)?`<button class="btn btn-info btn-sm" onclick="viewLoanMasivoDocuments(${p.id})">📄 Firma/Fotos</button>`:''}
-          ${p.estado!=='devuelto'?`<button class="btn btn-success btn-sm" onclick="sendMasivoFirmaLink(${p.id})">🔗 Enlace Firma</button>`:''}
-          ${p.estado==='firmado'?`<button class="btn btn-teal btn-sm" onclick="returnLoanMasivo(${p.id})">📤 Devolver</button>`:''}
-          <button class="btn btn-danger btn-icon btn-sm" onclick="delLoanMasivo(${p.id})">🗑️ Eliminar</button>
+          <button class="btn btn-primary btn-sm" onclick="viewLoanMasivoItems(${p.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Ver equipos</button>
+          ${(p.firma_url||p.firma_devolucion_url)?`<button class="btn btn-info btn-sm" onclick="viewLoanMasivoDocuments(${p.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Firma/Fotos</button>`:''}
+          ${p.estado!=='devuelto'?`<button class="btn btn-success btn-sm" onclick="sendMasivoFirmaLink(${p.id})"><svg class="icon icon-enlace"><use href="#icon-enlace"/></svg> Enlace Firma</button>`:''}
+          ${p.estado==='firmado'?`<button class="btn btn-teal btn-sm" onclick="returnLoanMasivo(${p.id})"><svg class="icon icon-devolver"><use href="#icon-devolver"/></svg> Devolver</button>`:''}
+          <button class="btn btn-danger btn-icon btn-sm" onclick="delLoanMasivo(${p.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg> Eliminar</button>
         </div></td>
       </tr>`;
     }
@@ -3985,9 +4026,9 @@ function renderLoan(){
     return`<tr style="${rowBg}">
       <td data-label="Equipo"><div class="av-cell">
         <div class="tipo-av">${TIPO_ICON[p.equipo_tipo]||'📦'}</div>
-        <div class="name">${p.equipo_nombre}</div>
+        <div class="name">${escapeHtml(p.equipo_nombre)}</div>
       </div></td>
-      <td data-label="Responsable">${p.usuario_nombre}<div style="font-size:11px;color:var(--text3)">${p.departamento||''}</div></td>
+      <td data-label="Responsable">${escapeHtml(p.usuario_nombre)}<div style="font-size:11px;color:var(--text3)">${escapeHtml(p.departamento)||''}</div></td>
       <td data-label="Fecha Préstamo" class="mono">${fmtDate(p.fecha_prestamo)}</td>
       <td data-label="Devolver Antes" class="mono" style="color:${overdue?'var(--red)':near?'var(--amber)':'var(--text3)'}">
         ${fmtDate(p.fecha_devolucion_esperada)}
@@ -3997,13 +4038,13 @@ function renderLoan(){
       <td data-label="Devuelto" class="mono">${fmtDate(p.fecha_devolucion_real)}</td>
       <td data-label="Estado"><span class="bs ${overdue?'bs-vencido':bsClass(p.estado)}">${overdue?'Vencido':bsLabel(p.estado)}</span></td>
       <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?'✅ Aceptó':'⏳ Pendiente'}</span></td>
-      <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.notas||'—'}</td>
+      <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.notas)||'—'}</td>
       <td data-label="Acciones"><div class="act-cell">
-        <button class="btn btn-info btn-sm" onclick="viewLoanDetails(${p.id})" title="Ver detalles">ℹ️ Detalles</button>
-        ${p.estado==='solicitado'?`<button class="btn btn-warning btn-sm" onclick="openLoanModal(${p.id})">✏️ Editar</button>`:``}
-        ${p.estado!=='devuelto'?`<button class="btn btn-success btn-sm" onclick="showSignatureLinkModal(${p.id})">🔗 Enviar Link</button>`:''}
-        ${p.estado==='firmado'?`<button class="btn btn-teal btn-sm" onclick="returnLoan(${p.id})">📤 Devolver</button>`:''}
-        <button class="btn btn-danger btn-icon btn-sm" onclick="delLoan(${p.id})">🗑️ Eliminar</button>
+        <button class="btn btn-info btn-sm" onclick="viewLoanDetails(${p.id})" title="Ver detalles"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Detalles</button>
+        ${p.estado==='solicitado'?`<button class="btn btn-warning btn-sm" onclick="openLoanModal(${p.id})"><svg class="icon icon-editar"><use href="#icon-editar"/></svg> Editar</button>`:``}
+        ${p.estado!=='devuelto'?`<button class="btn btn-success btn-sm" onclick="showSignatureLinkModal(${p.id})"><svg class="icon icon-enlace"><use href="#icon-enlace"/></svg> Enviar Link</button>`:''}
+        ${p.estado==='firmado'?`<button class="btn btn-teal btn-sm" onclick="returnLoan(${p.id})"><svg class="icon icon-devolver"><use href="#icon-devolver"/></svg> Devolver</button>`:''}
+        <button class="btn btn-danger btn-icon btn-sm" onclick="delLoan(${p.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg> Eliminar</button>
       </div></td>
     </tr>`;
   }).join('');
@@ -4068,7 +4109,7 @@ async function openLmScanner(){
     _lmScannerInstance=null;
     if(area)area.style.display='none';
     if(label)label.textContent='Escanear código de barras';
-    if(icon)icon.textContent='📷';
+    if(icon)icon.innerHTML='<svg class="icon icon-escanear"><use href="#icon-escanear"/></svg>';
   }
 }
 
@@ -4080,7 +4121,7 @@ async function closeLmScanner(){
   const region=$('lmScannerRegion');if(region)region.innerHTML='';
   const area=$('lmScanArea');if(area)area.style.display='none';
   const label=$('lmScanLabel');if(label)label.textContent='Escanear código de barras';
-  const icon=$('lmScanIcon');if(icon)icon.textContent='📷';
+  const icon=$('lmScanIcon');if(icon)icon.innerHTML='<svg class="icon icon-escanear"><use href="#icon-escanear"/></svg>';
   const status=$('lmScanStatus');if(status)status.textContent='';
 }
 
@@ -4133,7 +4174,7 @@ function openLoanMasivoModal(){
   $('lmDevol').value='';
   $('lmNotas').value='';
   $('lmUsr').innerHTML='<option value="">Seleccionar responsable…</option>'+
-    USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${u.nombre} — ${u.departamento||''}</option>`).join('');
+    USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${escapeHtml(u.nombre)} — ${escapeHtml(u.departamento)||''}</option>`).join('');
   open('ovLoanMasivo');
 }
 
@@ -4142,7 +4183,7 @@ function _lmRenderChips(){
   container.innerHTML=_lmSelectedIds.map(id=>{
     const eq=EQ.find(e=>e.id===id)||{};
     return`<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:var(--surface3);border:1px solid var(--border);border-radius:20px;font-size:12px">
-      ${eq.nombre||'Equipo '+id}
+      ${escapeHtml(eq.nombre)||'Equipo '+id}
       <button onclick="_lmRemoveEquipo(${id})" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;line-height:1;padding:0 2px">&times;</button>
     </span>`;
   }).join('');
@@ -4180,8 +4221,8 @@ function filterEquiposMasivo(){
   }else{
     list.innerHTML=filtered.slice(0,30).map(e=>`
       <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
-        <div style="font-size:13px;font-weight:600;color:var(--text)">${e.nombre}</div>
-        <div style="font-size:11px;color:var(--text3)">${e.tipo_nombre||e.tipo||''} ${e.serial?'· Serial: '+e.serial:''}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text)">${escapeHtml(e.nombre)}</div>
+        <div style="font-size:11px;color:var(--text3)">${escapeHtml(e.tipo_nombre||e.tipo||'')} ${e.serial?'· Serial: '+escapeHtml(e.serial):''}</div>
       </div>
     `).join('');
   }
@@ -4284,14 +4325,14 @@ function viewLoanMasivoItems(id){
   const puedeQuitar=editable&&equipoIds.length>1;
   const rows=equipoIds.map((eqId,i)=>{
     const eq=EQ.find(e=>e.id===eqId)||{};
-    const detailBtn=eq.id?`<button class="btn btn-ghost btn-icon btn-sm" title="Ver hoja de vida" onclick="document.getElementById('ovLoanMasivoItems').classList.remove('open');openHV(${eq.id})">📋</button>`:'';
-    const removeBtn=editable?`<button class="btn btn-danger btn-icon btn-sm" title="${puedeQuitar?'Quitar del préstamo':'El préstamo debe conservar al menos 1 equipo'}" ${puedeQuitar?'':'disabled'} onclick="removeEquipoFromMasivo(${id},${eqId})">🗑️</button>`:'';
+    const detailBtn=eq.id?`<button class="btn btn-ghost btn-icon btn-sm" title="Ver hoja de vida" onclick="document.getElementById('ovLoanMasivoItems').classList.remove('open');openHV(${eq.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg></button>`:'';
+    const removeBtn=editable?`<button class="btn btn-danger btn-icon btn-sm" title="${puedeQuitar?'Quitar del préstamo':'El préstamo debe conservar al menos 1 equipo'}" ${puedeQuitar?'':'disabled'} onclick="removeEquipoFromMasivo(${id},${eqId})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>`:'';
     return`<tr style="border-bottom:1px solid var(--border)">
       <td style="padding:8px 4px;color:var(--text3)">${i+1}</td>
-      <td style="padding:8px 4px;font-weight:600">${eq.nombre||'Equipo '+eqId}</td>
-      <td style="padding:8px 4px;color:var(--text3)">${eq.tipo_nombre||eq.tipo||'—'}</td>
-      <td style="padding:8px 4px;color:var(--text3)">${eq.marca||'—'}</td>
-      <td style="padding:8px 4px;color:var(--text3);font-family:monospace">${eq.serial||'—'}</td>
+      <td style="padding:8px 4px;font-weight:600">${escapeHtml(eq.nombre)||'Equipo '+eqId}</td>
+      <td style="padding:8px 4px;color:var(--text3)">${escapeHtml(eq.tipo_nombre||eq.tipo)||'—'}</td>
+      <td style="padding:8px 4px;color:var(--text3)">${escapeHtml(eq.marca)||'—'}</td>
+      <td style="padding:8px 4px;color:var(--text3);font-family:monospace">${escapeHtml(eq.serial)||'—'}</td>
       <td style="padding:8px 4px;text-align:center;white-space:nowrap">${detailBtn}${removeBtn}</td>
     </tr>`;
   }).join('');
@@ -4332,8 +4373,8 @@ function filterEquiposMasivoEdit(){
   }else{
     list.innerHTML=filtered.slice(0,30).map(e=>`
       <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
-        <div style="font-size:13px;font-weight:600;color:var(--text)">${e.nombre}</div>
-        <div style="font-size:11px;color:var(--text3)">${e.tipo_nombre||e.tipo||''} ${e.serial?'· Serial: '+e.serial:''}</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text)">${escapeHtml(e.nombre)}</div>
+        <div style="font-size:11px;color:var(--text3)">${escapeHtml(e.tipo_nombre||e.tipo||'')} ${e.serial?'· Serial: '+escapeHtml(e.serial):''}</div>
       </div>
     `).join('');
   }
@@ -4406,7 +4447,7 @@ async function exportarPrestamoMasivoPDF(id){
   }catch(e){
     toast('Error al generar el PDF: '+e.message,'err');
   }finally{
-    if(btn){btn.disabled=false;btn.textContent='📄 Descargar PDF';}
+    if(btn){btn.disabled=false;btn.innerHTML='<svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Descargar PDF';}
   }
 }
 
@@ -4423,11 +4464,11 @@ function viewLoanMasivoDocuments(id){
   const masivo=LOANS_MASIVOS.find(m=>m.id===id);
   if(!masivo){toast('Préstamo masivo no encontrado','err');return;}
 
-  let html=`<div style="margin-bottom:20px"><h3>${masivo.usuario_nombre}</h3><p style="color:var(--text3);font-size:12px">${masivo.num_equipos||0} equipo(s) — ${fmtDate(masivo.fecha_prestamo)}</p></div>`;
+  let html=`<div style="margin-bottom:20px"><h3>${escapeHtml(masivo.usuario_nombre)}</h3><p style="color:var(--text3);font-size:12px">${masivo.num_equipos||0} equipo(s) — ${fmtDate(masivo.fecha_prestamo)}</p></div>`;
 
   if(masivo.firma_url){
     html+=`<div style="margin-bottom:20px">
-      <div class="card-title">✍️ Firma Digital</div>
+      <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital</div>
       <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_url}','✍️ Firma Inicial')">
         <img src="${masivo.firma_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
@@ -4454,7 +4495,7 @@ function viewLoanMasivoDocuments(id){
 
   if(masivo.firma_devolucion_url){
     html+=`<div style="margin-bottom:20px">
-      <div class="card-title">✍️ Firma Digital (Devolución)</div>
+      <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital (Devolución)</div>
       <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_devolucion_url}','✍️ Firma Devolución')">
         <img src="${masivo.firma_devolucion_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
@@ -4554,7 +4595,7 @@ function openLoanModal(loan_id=null){
   }
   
   filterEquipos();
-  $('lUsr').innerHTML='<option value="">Seleccionar responsable…</option>'+USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${u.nombre} — ${u.departamento||''}</option>`).join('');
+  $('lUsr').innerHTML='<option value="">Seleccionar responsable…</option>'+USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${escapeHtml(u.nombre)} — ${escapeHtml(u.departamento)||''}</option>`).join('');
   open('ovLoan');
 }
 
@@ -4583,9 +4624,9 @@ function filterEquipos(){
       <div style="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.15s"
            onmouseover="this.style.background='var(--surface3)'"
            onmouseout="this.style.background='transparent'"
-           onclick="selectEquipo(${e.id},'${e.nombre.replace(/'/g,"\\'")}')">
-        <div style="font-size:13px;font-weight:600;color:var(--text)">${e.nombre}</div>
-        <div style="font-size:11px;color:var(--text3)">${e.serial?'Serial: '+e.serial:''}</div>
+           onclick="selectEquipoById(${e.id})">
+        <div style="font-size:13px;font-weight:600;color:var(--text)">${escapeHtml(e.nombre)}</div>
+        <div style="font-size:11px;color:var(--text3)">${e.serial?'Serial: '+escapeHtml(e.serial):''}</div>
       </div>
     `).join('');
   }
@@ -4603,6 +4644,10 @@ function selectEquipo(id,nombre){
   $('lEq').value=id;
   $('lEqSearch').value=nombre;
   $('lEqList').style.display='none';
+}
+function selectEquipoById(id){
+  const eq=(window.equiposDisponibles||[]).find(e=>e.id===id);
+  if(eq) selectEquipo(eq.id,eq.nombre);
 }
 
 function filterEquiposKey(e){
@@ -4716,7 +4761,7 @@ function viewLoanDocuments(id){
   const loan=LOANS.find(l=>l.id===id);
   if(!loan){toast('Préstamo no encontrado','err');return}
   
-  let html=`<div style="margin-bottom:20px"><h3>${loan.equipo_nombre}</h3><p style="color:var(--text3);font-size:12px">${loan.usuario_nombre} — ${fmtDate(loan.fecha_prestamo)}</p></div>`;
+  let html=`<div style="margin-bottom:20px"><h3>${escapeHtml(loan.equipo_nombre)}</h3><p style="color:var(--text3);font-size:12px">${escapeHtml(loan.usuario_nombre)} — ${fmtDate(loan.fecha_prestamo)}</p></div>`;
   
   // ═══════════════════════════════════════════════════════════════
   // DOCUMENTOS DE FIRMA INICIAL
@@ -4725,7 +4770,7 @@ function viewLoanDocuments(id){
   // Mostrar firma inicial
   if(loan.firma_url){
     html+=`<div style="margin-bottom:20px">
-      <div class="card-title">✍️ Firma Digital (Préstamo)</div>
+      <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital (Préstamo)</div>
       <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2)">
         <img src="${loan.firma_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
@@ -4761,7 +4806,7 @@ function viewLoanDocuments(id){
   // Mostrar firma de devolución
   if(loan.firma_devolucion_url){
     html+=`<div style="margin-bottom:20px">
-      <div class="card-title">✍️ Firma Digital (Devolución)</div>
+      <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital (Devolución)</div>
       <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2)">
         <img src="${loan.firma_devolucion_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
@@ -4859,8 +4904,8 @@ async function viewLoanDetails(id){
   timelineHtml+=`</div></div>`;
 
   const header=`<div style="margin-bottom:24px">
-    <h2 style="margin-bottom:8px">${loan.equipo_nombre||'Equipo'}</h2>
-    <p style="color:var(--text3);font-size:13px">Responsable: ${loan.usuario_nombre||'Usuario'}</p>
+    <h2 style="margin-bottom:8px">${escapeHtml(loan.equipo_nombre)||'Equipo'}</h2>
+    <p style="color:var(--text3);font-size:13px">Responsable: ${escapeHtml(loan.usuario_nombre)||'Usuario'}</p>
   </div>`;
 
   $('loanDetailsContent').innerHTML=header+timelineHtml+`<div id="loanFotosSection"><div style="padding:16px;text-align:center;color:var(--text3);font-size:13px">Cargando fotos...</div></div>`;
@@ -4897,16 +4942,16 @@ function _computeCalEvents(){
   for(const m of MANTS){
     if(!m.proxima_revision)continue;
     const tipo=m.tipo||'';
-    events.push({date:m.proxima_revision,type:'mantenimiento',title:m.equipo_nombre||'Equipo desconocido',sub:`${tipo.charAt(0).toUpperCase()+tipo.slice(1)} · ${m.equipo_tipo||''}`,id:m.id,estado:m.estado,descripcion:m.descripcion||''});
+    events.push({date:m.proxima_revision,type:'mantenimiento',title:escapeHtml(m.equipo_nombre)||'Equipo desconocido',sub:`${tipo.charAt(0).toUpperCase()+tipo.slice(1)} · ${escapeHtml(m.equipo_tipo)||''}`,id:m.id,estado:m.estado,descripcion:escapeHtml(m.descripcion)||''});
   }
   for(const p of LOANS){
     let lbl='Para devolver';
     if(p.estado==='devuelto')lbl='Devuelto';
     else if(p.estado==='solicitado')lbl='Pendiente firma';
     if(p.fecha_devolucion_esperada){
-      events.push({date:p.fecha_devolucion_esperada,type:'prestamo',title:p.equipo_nombre||'Equipo desconocido',sub:`${lbl} · ${p.equipo_tipo||''}`,detail:`Responsable: ${p.usuario_nombre||'—'}`,id:p.id,estado:p.estado,notas:p.notas||''});
+      events.push({date:p.fecha_devolucion_esperada,type:'prestamo',title:escapeHtml(p.equipo_nombre)||'Equipo desconocido',sub:`${lbl} · ${escapeHtml(p.equipo_tipo)||''}`,detail:`Responsable: ${escapeHtml(p.usuario_nombre)||'—'}`,id:p.id,estado:p.estado,notas:escapeHtml(p.notas)||''});
     }else if(p.fecha_prestamo){
-      events.push({date:p.fecha_prestamo,type:'prestamo',title:p.equipo_nombre||'Equipo desconocido',sub:`Préstamo iniciado · ${p.equipo_tipo||''}`,detail:`Responsable: ${p.usuario_nombre||'—'}`,id:p.id,estado:p.estado,notas:p.notas||''});
+      events.push({date:p.fecha_prestamo,type:'prestamo',title:escapeHtml(p.equipo_nombre)||'Equipo desconocido',sub:`Préstamo iniciado · ${escapeHtml(p.equipo_tipo)||''}`,detail:`Responsable: ${escapeHtml(p.usuario_nombre)||'—'}`,id:p.id,estado:p.estado,notas:escapeHtml(p.notas)||''});
     }
   }
   return events;
@@ -4988,7 +5033,7 @@ function renderReportes(){
         <div class="card-header"><div class="card-title">Distribución por tipo</div></div>
         <div class="card-body card-body-scrollable">${sorted.map(([t,c])=>`
           <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
-            <div style="display:flex;align-items:center;gap:8px">${TIPO_ICON[t]||'📦'} <span style="font-size:13px">${t}</span></div>
+            <div style="display:flex;align-items:center;gap:8px">${TIPO_ICON[t]||'📦'} <span style="font-size:13px">${escapeHtml(t)}</span></div>
             <div style="display:flex;align-items:center;gap:10px">
               <div style="width:100px;height:5px;background:var(--surface3);border-radius:3px;overflow:hidden">
                 <div style="width:${Math.round(c/EQ.length*100)}%;height:100%;background:var(--blue);border-radius:3px"></div>
@@ -5002,8 +5047,8 @@ function renderReportes(){
         <div class="card-header"><div class="card-title">Últimos préstamos</div></div>
         <div class="card-body">${LOANS.slice(0,8).map(p=>`
           <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
-            <div><div style="font-size:13px;font-weight:600;color:var(--text)">${p.equipo_nombre}</div>
-            <div style="font-size:11px;color:var(--text3)">${p.usuario_nombre}</div></div>
+            <div><div style="font-size:13px;font-weight:600;color:var(--text)">${escapeHtml(p.equipo_nombre)}</div>
+            <div style="font-size:11px;color:var(--text3)">${escapeHtml(p.usuario_nombre)}</div></div>
             <span class="bs ${bsClass(p.estado)}">${bsLabel(p.estado)}</span>
           </div>`).join('')||'<div class="empty"><p>Sin préstamos</p></div>'}
         </div>
@@ -5244,19 +5289,19 @@ function renderAsignaciones(){
     const tieneSalida=!!a.firma_salida_url;
     
     return `<tr>
-      <td><strong>${eq.nombre||'—'}</strong><br><small style="color:var(--text3)">${eq.serial||''}</small></td>
-      <td>${usr.nombre||'—'}<br><small style="color:var(--text3)">${usr.departamento||''}</small></td>
+      <td><strong>${escapeHtml(eq.nombre)||'—'}</strong><br><small style="color:var(--text3)">${escapeHtml(eq.serial)||''}</small></td>
+      <td>${escapeHtml(usr.nombre)||'—'}<br><small style="color:var(--text3)">${escapeHtml(usr.departamento)||''}</small></td>
       <td>${fechaAsig}</td>
-      <td><span class="badge">${a.estado_equipo_entrada||'—'}</span></td>
+      <td><span class="badge">${escapeHtml(a.estado_equipo_entrada)||'—'}</span></td>
       <td>${tieneEntrada?'✅ Firmada':'⏳ Pendiente'}</td>
       <td><span style="font-weight:600;color:${a.politica_aceptada?'var(--green)':'var(--text3)'}">${a.politica_aceptada?'✅ Aceptó':'⏳ Pendiente'}</span></td>
       <td><span class="badge ${a.estado==='abierta'?'badge-blue':'badge-green'}">${a.estado}</span></td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
         ${!tieneEntrada?`<button class="btn btn-primary btn-sm" onclick="generateSignLink(${a.id}, 'entrada')">Firmar Entrada</button>`:''}
-        ${tieneEntrada?`<button class="btn btn-info btn-sm" onclick="viewSignature(${a.id}, 'entrada')">👁️ Ver Firma</button>`:''}
+        ${tieneEntrada?`<button class="btn btn-info btn-sm" onclick="viewSignature(${a.id}, 'entrada')"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Ver Firma</button>`:''}
         ${tieneEntrada&&!tieneSalida?`<button class="btn btn-teal btn-sm" onclick="generateSignLink(${a.id}, 'salida')">Devolver</button>`:''}
-        ${tieneSalida?`<button class="btn btn-secondary btn-sm" onclick="viewSignature(${a.id}, 'salida')">👁️ Ver Salida</button>`:''}
-        ${tieneEntrada?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})">📄 PDF</button>`:''}
+        ${tieneSalida?`<button class="btn btn-secondary btn-sm" onclick="viewSignature(${a.id}, 'salida')"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Ver Salida</button>`:''}
+        ${tieneEntrada?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> PDF</button>`:''}
         ${a.estado!=='desasignada'?`<button class="btn btn-danger btn-sm" onclick="deleteAsignacion(${a.id})" style="background:var(--error);color:white">Eliminar</button>`:''}
       </td>
 
@@ -5297,12 +5342,12 @@ function showHistorialEquiposUsuario(usuarioId){
     const fechaFin=a.fecha_firma_desasignacion||a.fecha_firma_salida;
     return `<div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px">
       <div style="flex:1">
-        <div style="font-weight:600;font-size:13px">${eq.nombre||'Equipo desconocido'}</div>
-        <div style="font-size:11px;color:var(--text3)">${eq.tipo_nombre||eq.tipo||'—'} ${eq.serial?'· Serial: '+eq.serial:''}</div>
+        <div style="font-weight:600;font-size:13px">${escapeHtml(eq.nombre)||'Equipo desconocido'}</div>
+        <div style="font-size:11px;color:var(--text3)">${escapeHtml(eq.tipo_nombre||eq.tipo)||'—'} ${eq.serial?'· Serial: '+escapeHtml(eq.serial):''}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:2px">Desde ${fechaInicio}${fechaFin?' · hasta '+fmtDate(fechaFin):''}</div>
       </div>
       <span style="font-size:12px;font-weight:600;color:${info.color};white-space:nowrap">${info.label}</span>
-      ${a.firma_entrada_url?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})">📄</button>`:''}
+      ${a.firma_entrada_url?`<button class="btn btn-ghost btn-sm" title="Descargar comprobante en PDF" onclick="exportarAsignacionPDF(${a.id})"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg></button>`:''}
     </div>`;
   }).join('');
   open('ovHistorialEquiposUsuario');
@@ -5349,13 +5394,13 @@ function viewSignature(asigId, tipo){
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:0;max-width:600px;width:90%;max-height:80vh;display:flex;flex-direction:column">
       <div style="padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
         <h3 style="margin:0">${titulo}</h3>
-        <button onclick="document.getElementById('firmaViewerContainer').remove()" style="background:none;border:none;font-size:24px;cursor:pointer;padding:0">✕</button>
+        <button onclick="document.getElementById('firmaViewerContainer').remove()" style="background:none;border:none;font-size:24px;cursor:pointer;padding:0"><svg class="icon icon-cerrar"><use href="#icon-cerrar"/></svg></button>
       </div>
       <div style="flex:1;overflow:auto;padding:16px;text-align:center">
         <img src="${firmaUrl}" style="max-width:100%;max-height:100%;object-fit:contain;border:1px solid var(--border);border-radius:4px">
       </div>
       <div style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end">
-        <a href="${firmaUrl}" target="_blank" class="btn btn-primary btn-sm">📥 Descargar</a>
+        <a href="${firmaUrl}" target="_blank" class="btn btn-primary btn-sm"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Descargar</a>
         <button class="btn btn-ghost btn-sm" onclick="document.getElementById('firmaViewerContainer').remove()">Cerrar</button>
       </div>
     </div>
@@ -5415,7 +5460,7 @@ function openAsignacionModal(){
   $('asigModalSub').textContent='Selecciona uno o varios equipos para asignar';
   
   // Llenar select de usuarios activos
-  $('aUsr').innerHTML='<option value="">Seleccionar responsable…</option>'+USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${u.nombre} — ${u.departamento||''}</option>`).join('');
+  $('aUsr').innerHTML='<option value="">Seleccionar responsable…</option>'+USR.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id}">${escapeHtml(u.nombre)} — ${escapeHtml(u.departamento)||''}</option>`).join('');
   
   // Limpiar búsqueda y campos
   $('aEqSearch').value='';
@@ -5473,8 +5518,8 @@ function filterEquiposAsignacion(){
            onclick="toggleEquipoAsignacion(${e.id})">
         <input type="checkbox" data-eq-id="${e.id}" ${selectedEquiposAsignacion[e.id]?'checked':''} style="cursor:pointer;margin:0;min-width:16px;width:16px;height:16px;flex-shrink:0">
         <div style="flex:1;min-width:0">
-          <div style="font-size:12px;font-weight:600;color:var(--text);line-height:1.2">${e.nombre}</div>
-          <div style="font-size:10px;color:var(--text3);line-height:1.2">${e.serial?'Serial: '+e.serial:''} • ${e.tipo_nombre||''}</div>
+          <div style="font-size:12px;font-weight:600;color:var(--text);line-height:1.2">${escapeHtml(e.nombre)}</div>
+          <div style="font-size:10px;color:var(--text3);line-height:1.2">${e.serial?'Serial: '+escapeHtml(e.serial):''} • ${escapeHtml(e.tipo_nombre)||''}</div>
         </div>
       </div>
     `).join('');
@@ -5593,11 +5638,11 @@ function viewAsignacionDetail(asigId){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
       <div>
         <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">Equipo</strong>
-        <div style="margin-top:4px;font-weight:600">${eq.nombre||'—'}</div>
+        <div style="margin-top:4px;font-weight:600">${escapeHtml(eq.nombre)||'—'}</div>
       </div>
       <div>
         <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">Responsable</strong>
-        <div style="margin-top:4px;font-weight:600">${usr.nombre||'—'}</div>
+        <div style="margin-top:4px;font-weight:600">${escapeHtml(usr.nombre)||'—'}</div>
       </div>
       <div>
         <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">📅 Fecha Asignación</strong>
@@ -5850,8 +5895,50 @@ function _labelCardHtml(eq,logoUrl){
     :`<div class="label-logo-empty"></div>`;
   return`<div class="label-card">
     <div class="label-left">${logoHtml}</div>
-    <div class="label-right"><svg id="lqr-${eq.id}" class="label-bc"></svg><div class="label-serial">${serial}</div></div>
+    <div class="label-right"><svg id="lqr-${eq.id}" class="label-bc"></svg><div class="label-serial">${escapeHtml(serial)}</div></div>
   </div>`;
+}
+
+function openGenerarReservaModal(){
+  const sel=$('reservaTipoId');
+  const conPrefijo=TIPOS.filter(t=>t.serial_prefix);
+  if(!conPrefijo.length){
+    toast('Ningún tipo de equipo tiene prefijo de serial configurado (asígnalo en Tipos de Equipos)','err');
+    return;
+  }
+  sel.innerHTML=conPrefijo.map(t=>`<option value="${t.id}">${t.nombre} (${t.serial_prefix})</option>`).join('');
+  $('reservaCantidad').value=50;
+  updateReservaUltimoSerial();
+  open('ovGenerarReserva');
+}
+
+function updateReservaUltimoSerial(){
+  const tipoId=parseInt($('reservaTipoId').value,10);
+  const tipo=TIPOS.find(t=>t.id===tipoId);
+  const out=$('reservaUltimoSerial');
+  if(!tipo||!tipo.serial_prefix){out.textContent='';return;}
+  const prefix=tipo.serial_prefix.toUpperCase();
+  const patron=new RegExp(`^${prefix}(\\d+)$`,'i');
+  const nums=EQ.map(e=>e.serial||'').map(s=>patron.exec(s)).filter(Boolean).map(m=>parseInt(m[1],10));
+  const ultimo=nums.length?Math.max(...nums):0;
+  const siguiente=String(ultimo+1).padStart(4,'0');
+  out.textContent=ultimo
+    ?`Último serial usado: ${prefix}${String(ultimo).padStart(4,'0')} → se generará desde ${prefix}${siguiente}`
+    :`Sin seriales de este tipo todavía → se generará desde ${prefix}${siguiente}`;
+}
+
+async function saveGenerarReserva(){
+  const tipo_id=$('reservaTipoId').value;
+  const cantidad=parseInt($('reservaCantidad').value,10);
+  if(!tipo_id){toast('Selecciona un tipo de equipo','err');return;}
+  if(!cantidad||cantidad<1){toast('Cantidad inválida','err');return;}
+  const res=await api('/api/etiquetas/generar-reserva','POST',{tipo_id,cantidad});
+  if(res.error){toast(res.error,'err');return;}
+  toast(`${res.creados} etiquetas de reserva generadas (${res.primer_serial} → ${res.ultimo_serial})`,'ok');
+  close('ovGenerarReserva');
+  const eqs=await api('/api/equipos');
+  if(!eqs.error&&Array.isArray(eqs))EQ=eqs;
+  renderEtiquetas();
 }
 
 function renderEtiquetas(){
@@ -5880,9 +5967,9 @@ function renderEtiquetas(){
 
   if(pag){
     pag.innerHTML=`
-      <button class="btn btn-ghost btn-sm" onclick="_labelsNav(-1)" ${_labelsPage===0?'disabled':''}>← Anterior</button>
+      <button class="btn btn-ghost btn-sm" onclick="_labelsNav(-1)" ${_labelsPage===0?'disabled':''}><svg class="icon icon-flecha icon-flip"><use href="#icon-flecha"/></svg> Anterior</button>
       <span style="font-size:13px;color:var(--text3)">Pág. ${_labelsPage+1}/${totalPages} &nbsp;·&nbsp; ${start+1}–${Math.min(start+LABELS_PER_PAGE,total)} de ${total}</span>
-      <button class="btn btn-ghost btn-sm" onclick="_labelsNav(1)" ${_labelsPage>=totalPages-1?'disabled':''}>Siguiente →</button>`;
+      <button class="btn btn-ghost btn-sm" onclick="_labelsNav(1)" ${_labelsPage>=totalPages-1?'disabled':''}>Siguiente <svg class="icon icon-flecha"><use href="#icon-flecha"/></svg></button>`;
   }
 
   // Los códigos se pintan cuando la librería termina de cargar; el HTML de las
@@ -5917,7 +6004,7 @@ function _buildLabelPageHTML(eqs){
     document.body.removeChild(svg);
     return xml;
   };
-  return`<div class="pg">${eqs.map(eq=>`<div class="lc"><div class="lft">${logoHtml}</div><div class="lrt"><div class="lb">${getBC(eq.serial||eq.serialno||eq.id)}</div><div class="ls">${eq.serial||eq.serialno||'—'}</div></div></div>`).join('')}</div>`;
+  return`<div class="pg">${eqs.map(eq=>`<div class="lc"><div class="lft">${logoHtml}</div><div class="lrt"><div class="lb">${getBC(eq.serial||eq.serialno||eq.id)}</div><div class="ls">${escapeHtml(eq.serial||eq.serialno)||'—'}</div></div></div>`).join('')}</div>`;
 }
 
 function _openPrintWindow(bodyHTML,css=_LABEL_PRINT_CSS,title='Etiquetas'){
@@ -5926,7 +6013,7 @@ function _openPrintWindow(bodyHTML,css=_LABEL_PRINT_CSS,title='Etiquetas'){
   document.body.appendChild(iframe);
   const doc=iframe.contentDocument||iframe.contentWindow.document;
   doc.open();
-  doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title><style>${css}</style></head><body>${bodyHTML}</body></html>`);
+  doc.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${bodyHTML}</body></html>`);
   doc.close();
   setTimeout(()=>{
     iframe.contentWindow.focus();
