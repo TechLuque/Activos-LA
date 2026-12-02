@@ -2365,6 +2365,23 @@ def delete_prestamo(id):
     except Exception as e:
         return _server_error(e)
 
+@app.route('/api/prestamos/<int:id>/link-firma', methods=['GET'])
+@require_api_login
+def get_link_firma_prestamo(id):
+    """Token del link público de firma, generándolo si el registro es anterior
+    a la migración (firma_token NULL) o nunca tuvo uno."""
+    try:
+        registro = repo.get_prestamo_token_estado(id)
+        if not registro:
+            return jsonify({'error': 'Préstamo no encontrado'}), 404
+        token = registro.get('firma_token')
+        if not token:
+            token = _generar_firma_token()
+            repo.update_prestamo(id, {'firma_token': token})
+        return jsonify({'token': token})
+    except Exception as e:
+        return _server_error(e)
+
 # ========== PRÉSTAMOS MASIVOS ==========
 @app.route('/api/prestamos/masivos', methods=['GET'])
 @require_api_login
@@ -2546,6 +2563,24 @@ def delete_prestamo_masivo(id):
     try:
         repo.delete_prestamo_masivo(id)
         return jsonify({'ok': True})
+    except Exception as e:
+        return _server_error(e)
+
+
+@app.route('/api/prestamos/masivos/<int:id>/link-firma', methods=['GET'])
+@require_api_login
+def get_link_firma_prestamo_masivo(id):
+    """Token del link público de firma, generándolo si el registro es anterior
+    a la migración (firma_token NULL) o nunca tuvo uno."""
+    try:
+        registro = repo.get_prestamo_masivo_token_estado(id)
+        if not registro:
+            return jsonify({'error': 'Préstamo masivo no encontrado'}), 404
+        token = registro.get('firma_token')
+        if not token:
+            token = _generar_firma_token()
+            repo.update_prestamo_masivo(id, {'firma_token': token})
+        return jsonify({'token': token})
     except Exception as e:
         return _server_error(e)
 
@@ -4109,6 +4144,24 @@ def save_firma_salida(id):
             'ok': True,
             'message': 'Asignación cerrada. Firma de salida registrada.'
         }), 200
+    except Exception as e:
+        return _server_error(e)
+
+
+@app.route('/api/asignaciones-equipos/<int:id>/link-firma', methods=['GET'])
+@require_api_login
+def get_link_firma_asignacion(id):
+    """Token del link público de firma, generándolo si el registro es anterior
+    a la migración (firma_token NULL) o nunca tuvo uno."""
+    try:
+        registro = repo.get_asignacion_raw(id)
+        if not registro:
+            return jsonify({'error': 'Asignación no encontrada'}), 404
+        token = registro.get('firma_token')
+        if not token:
+            token = _generar_firma_token()
+            repo.update_asignacion(id, {'firma_token': token})
+        return jsonify({'token': token})
     except Exception as e:
         return _server_error(e)
 

@@ -4534,12 +4534,14 @@ function viewLoanMasivoDocuments(id){
   open('ovLoanDocs');
 }
 
-function sendMasivoFirmaLink(id){
+async function sendMasivoFirmaLink(id){
   const masivoId=id||_currentMasivoId;
   if(!masivoId) return;
   const masivo=LOANS_MASIVOS.find(m=>m.id===masivoId);
   if(!masivo) return;
-  const url=`${window.location.origin}/firma/${masivoId}?doc=masivo`;
+  const res=await api(`/api/prestamos/masivos/${masivoId}/link-firma`);
+  if(res.error){toast(res.error,'err');return;}
+  const url=`${window.location.origin}/firma/${masivoId}?doc=masivo&token=${res.token}`;
   // Reusar el modal de link de firma existente
   const inp=$('sigLinkUrl');
   if(inp){inp.value=url;}
@@ -4547,8 +4549,10 @@ function sendMasivoFirmaLink(id){
   open('ovSignLink');
 }
 
-function returnLoanMasivo(id){
-  const url=`${window.location.origin}/firma/${id}?doc=masivo&tipo=devolucion`;
+async function returnLoanMasivo(id){
+  const res=await api(`/api/prestamos/masivos/${id}/link-firma`);
+  if(res.error){toast(res.error,'err');return;}
+  const url=`${window.location.origin}/firma/${id}?doc=masivo&tipo=devolucion&token=${res.token}`;
   const inp=$('returnLinkUrl');
   if(inp){inp.value=url;}
   open('ovReturnLink');
@@ -5114,14 +5118,16 @@ document.querySelectorAll('[onclick="open(\'ovAddHV\')"]').forEach(b=>{
    GENERA LINKS PÚBLICOS PARA FIRMA
 ════════════════════════════════════════════════════ */
 
-function showSignatureLinkModal(loanId){
+async function showSignatureLinkModal(loanId){
   if(!loanId){
     toast('Error: ID de préstamo inválido','err');
     return;
   }
-  
+
   try{
-    const sigUrl=`${window.location.origin}/firma/${loanId}`;
+    const res=await api(`/api/prestamos/${loanId}/link-firma`);
+    if(res.error){toast(res.error,'err');return;}
+    const sigUrl=`${window.location.origin}/firma/${loanId}?token=${res.token}`;
     const urlInput=$('sigLinkUrl');
     if(urlInput){
       urlInput.value=sigUrl;
@@ -5136,14 +5142,16 @@ function showSignatureLinkModal(loanId){
   }
 }
 
-function showReturnLinkModal(loanId){
+async function showReturnLinkModal(loanId){
   if(!loanId){
     toast('Error: ID de préstamo inválido','err');
     return;
   }
-  
+
   try{
-    const returnUrl=`${window.location.origin}/firma/${loanId}?tipo=devolucion`;
+    const res=await api(`/api/prestamos/${loanId}/link-firma`);
+    if(res.error){toast(res.error,'err');return;}
+    const returnUrl=`${window.location.origin}/firma/${loanId}?tipo=devolucion&token=${res.token}`;
     const urlInput=$('returnLinkUrl');
     if(urlInput){
       urlInput.value=returnUrl;
@@ -5611,20 +5619,6 @@ async function saveAsignacion(){
 
 
 
-function generateSignLink(asigId, tipo){
-  if(!asigId) return;
-  
-  // Construir URL: /firma/{id}?doc=asignacion&tipo=entrada|salida
-  const url = `${window.location.origin}/firma/${asigId}?doc=asignacion&tipo=${tipo}`;
-  
-  // Copiar al portapapeles
-  navigator.clipboard.writeText(url).then(() => {
-    toast(`Link de firma copiado al portapapeles`, 'ok');
-  }).catch(err => {
-    toast('Error al copiar link', 'err');
-  });
-}
-
 function viewAsignacionDetail(asigId){
   const asig=ASIGNACIONES.find(a=>a.id===asigId);
   if(!asig){
@@ -5709,28 +5703,16 @@ async function deleteAsignacion(asigId){
 }
 
 
-function generateSignLink(asigId, tipo) {
-  // Get the base URL
+async function generateSignLink(asigId, tipo) {
+  if(!asigId) return;
+  const res=await api(`/api/asignaciones-equipos/${asigId}/link-firma`);
+  if(res.error){toast(res.error,'err');return;}
+
   const baseUrl = window.location.origin;
-  
-  // Generate the signature link
-  const signLink = `${baseUrl}/firma/${asigId}?doc=asignacion&tipo=${tipo}`;
-  
-  // Copy to clipboard
+  const signLink = `${baseUrl}/firma/${asigId}?doc=asignacion&tipo=${tipo}&token=${res.token}`;
+
   navigator.clipboard.writeText(signLink).then(() => {
-    toast(`Link copiado: ${signLink}`, 'ok');
-    
-    // Show a dialog with the link
-    const msg = `
-Enlace de firma generado:
-
-${signLink}
-
-Envíalo a la persona para que firme la ${tipo === 'entrada' ? 'recepción' : 'devolución'} del equipo.
-
-El link ya está en tu portapapeles.
-    `;
-    toast(msg, 'ok');
+    toast(`Link de ${tipo === 'entrada' ? 'recepción' : 'devolución'} copiado al portapapeles`, 'ok');
   }).catch(err => {
     toast('Error al copiar al portapapeles', 'err');
   });
