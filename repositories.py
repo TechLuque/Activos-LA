@@ -220,11 +220,19 @@ def delete_usuario(usuario_id: int):
 # ── Préstamos ─────────────────────────────────────────────────────────────────
 
 def get_all_prestamos() -> list:
-    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,creado_en,firma_token&order=creado_en.desc')
+    campos = 'id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,creado_en,firma_token'
+    result = supabase_request('GET', 'prestamos', f'?select={campos}&order=creado_en.desc')
     if isinstance(result, list):
         return result
-    # Fallback: creado_en puede no existir en la tabla
-    result = supabase_request('GET', 'prestamos', '?select=id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,firma_token&order=fecha_prestamo.desc')
+    # Fallback: firma_token puede no existir aun (migracion pendiente) — se omite
+    # en vez de repetir la misma consulta rota.
+    campos_sin_token = 'id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas,creado_en'
+    result = supabase_request('GET', 'prestamos', f'?select={campos_sin_token}&order=creado_en.desc')
+    if isinstance(result, list):
+        return result
+    # Fallback final: creado_en tampoco existe (esquema muy antiguo)
+    campos_minimos = 'id,equipo_id,usuario_id,estado,fecha_prestamo,fecha_devolucion_esperada,notas'
+    result = supabase_request('GET', 'prestamos', f'?select={campos_minimos}&order=fecha_prestamo.desc')
     return result if isinstance(result, list) else []
 
 
@@ -319,7 +327,14 @@ def delete_prestamo(prestamo_id: int):
 # ── Préstamos Masivos ──────────────────────────────────────────────────────────
 
 def get_all_prestamos_masivos() -> list:
-    masivos = supabase_request('GET', 'prestamos_masivos', '?select=id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls,firma_token&order=creado_en.desc')
+    campos = ('id,usuario_id,fecha_prestamo,fecha_devolucion_esperada,fecha_devolucion_real,estado,notas,'
+              'creado_en,firma_url,fecha_firma,terminos_aceptados,imagen1_url,imagen2_url,imagenes_extra_urls,'
+              'firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls,firma_token')
+    masivos = supabase_request('GET', 'prestamos_masivos', f'?select={campos}&order=creado_en.desc')
+    if not isinstance(masivos, list):
+        # Fallback: firma_token puede no existir aun (migracion pendiente)
+        campos_sin_token = campos.replace(',firma_token', '')
+        masivos = supabase_request('GET', 'prestamos_masivos', f'?select={campos_sin_token}&order=creado_en.desc')
     if not isinstance(masivos, list):
         return []
     items = supabase_request('GET', 'prestamos_masivos_items', '?select=prestamo_masivo_id,equipo_id')
