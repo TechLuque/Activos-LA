@@ -15,10 +15,13 @@ const TODAY=new Date().toISOString().split('T')[0];
 // quien lo vea después.
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+// Icono SVG del sprite como string, para insertarlo en innerHTML/template strings
+const icon=name=>`<svg class="icon"><use href="#icon-${name}"/></svg>`;
+
 const THEME_KEY='activosla_theme';
 function applyThemeIcon(){
   const btn=document.getElementById('themeToggleBtn');
-  if(btn)btn.textContent=document.documentElement.getAttribute('data-theme')==='light'?'☀️':'🌙';
+  if(btn)btn.innerHTML=document.documentElement.getAttribute('data-theme')==='light'?'<svg class="icon"><use href="#icon-sol"/></svg>':'<svg class="icon"><use href="#icon-luna"/></svg>';
 }
 function toggleTheme(){
   const next=document.documentElement.getAttribute('data-theme')==='light'?'dark':'light';
@@ -106,10 +109,12 @@ function closeImageLightbox(){
 const $=id=>document.getElementById(id);
 
 function toast(msg,type='info'){
-  const icons={ok:'✅',err:'❌',info:'ℹ️',warn:'⚠️'};
+  const icons={ok:'check',err:'error',info:'info',warn:'advertencia'};
   const t=document.createElement('div');
   t.className=`toast ${type}`;
-  t.textContent=`${icons[type]||'ℹ️'} ${msg}`;
+  // msg se inserta como texto (no innerHTML) para no abrir una vía de XSS con datos sin escapar
+  t.innerHTML=`${icon(icons[type]||'info')}<span></span>`;
+  t.querySelector('span').textContent=msg;
   const wrap=document.getElementById('toastWrap')||document.body;
   wrap.appendChild(t);
   setTimeout(()=>t.remove(),3500);
@@ -131,7 +136,7 @@ const fmtDate=d=>{
 };
 const daysLeft=d=>{if(!d)return null;const diff=Math.ceil((new Date(d)-new Date(TODAY))/(1000*60*60*24));return diff};
 
-const TIPO_ICON={Computador:'💻',Teclado:'⌨️',Mouse:'🖱️',Monitor:'🖥️',UPS:'🔋',Impresora:'🖨️',Tablet:'📱','Teléfono':'☎️',Tripode:'📷',Silla:'🪑','Pantalla led':'📺',Servidor:'🗄️',Router:'📡',Switch:'🔀',Otro:'📦'};
+const TIPO_ICON={Computador:icon('laptop'),Teclado:icon('teclado'),Mouse:icon('mouse'),Monitor:icon('monitor'),UPS:icon('bateria'),Impresora:icon('imprimir'),Tablet:icon('tablet'),'Teléfono':icon('celular'),Tripode:icon('camara'),Silla:icon('silla'),'Pantalla led':icon('pantalla'),Servidor:icon('servidor'),Router:icon('antena'),Switch:icon('red'),Otro:icon('caja')};
 const AV_COLORS=['#4f8ef7','#2dd4bf','#a78bfa','#fbbf24','#f87171','#34d399','#fb923c'];
 
 // Nota: 'activo' se reutiliza para dos cosas: estado de equipos/usuarios (Activo)
@@ -312,7 +317,7 @@ function _aplicarRestriccionArea(permitidas){
 // Cuenta exclusiva del módulo 'entregalibro': se renombra a "Objetos perdidos"
 function _renombrarEntregaLibro(){
   const navBtn=document.querySelector(`.nav-btn[onclick="nav('entregalibro')"]`);
-  if(navBtn) navBtn.innerHTML='<div class="nav-icon">🧳</div> Objetos perdidos';
+  if(navBtn) navBtn.innerHTML=`<div class="nav-icon">${icon('maleta')}</div> Objetos perdidos`;
   const heading=document.querySelector('#page-entregalibro .pg-heading h2');
   if(heading) heading.textContent='Objetos perdidos';
   const subtitulo=document.querySelector('#page-entregalibro .pg-heading p');
@@ -501,7 +506,7 @@ async function loadUsuariosConAcceso(){
     const rows=await api('/api/usuarios/con-acceso');
     if(!Array.isArray(rows)){ tb.innerHTML=''; return; }
     if(!rows.length){
-      tb.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon">🔒</div><h3>Sin usuarios con acceso</h3></div></td></tr>';
+      tb.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-candado"/></svg></div><h3>Sin usuarios con acceso</h3></div></td></tr>';
       return;
     }
     tb.innerHTML=rows.map(u=>`<tr>
@@ -590,7 +595,7 @@ function _renderDashboard(){
   $('statsRow').innerHTML=`
     <div class="stat-card" style="--accent-color:var(--blue);cursor:pointer" onclick="nav('equipos')">
       <div class="stat-card-row">
-        <div class="stat-card-icon" style="background:var(--blue-soft)">💻</div>
+        <div class="stat-card-icon" style="background:var(--blue-soft)">${icon('laptop')}</div>
         <span class="stat-trend stat-trend-neu">${dispCount} disp.</span>
       </div>
       <div class="stat-value" style="color:var(--blue)">${d.total_equipos||0}</div>
@@ -599,7 +604,7 @@ function _renderDashboard(){
     </div>
     <div class="stat-card" style="--accent-color:var(--teal);cursor:pointer" onclick="nav('usuarios')">
       <div class="stat-card-row">
-        <div class="stat-card-icon" style="background:var(--teal-soft)">👥</div>
+        <div class="stat-card-icon" style="background:var(--teal-soft)">${icon('usuarios')}</div>
         <span class="stat-trend stat-trend-up">Activos</span>
       </div>
       <div class="stat-value" style="color:var(--teal)">${d.total_usuarios||0}</div>
@@ -608,7 +613,7 @@ function _renderDashboard(){
     </div>
     <div class="stat-card" style="--accent-color:var(--amber);cursor:pointer" onclick="nav('prestamos')">
       <div class="stat-card-row">
-        <div class="stat-card-icon" style="background:var(--amber-soft)">🔁</div>
+        <div class="stat-card-icon" style="background:var(--amber-soft)">${icon('repetir')}</div>
         <span class="stat-trend ${prestVenc>0?'stat-trend-err':'stat-trend-up'}">${prestVenc>0?prestVenc+' venc.':'Al día'}</span>
       </div>
       <div class="stat-value" style="color:var(--amber)">${d.prestamos_activos||0}</div>
@@ -617,7 +622,7 @@ function _renderDashboard(){
     </div>
     <div class="stat-card" style="--accent-color:var(--${d.mant_en_proceso>0?'red':'green'});cursor:pointer" onclick="nav('mantenimientos')">
       <div class="stat-card-row">
-        <div class="stat-card-icon" style="background:var(--${d.mant_en_proceso>0?'red-soft':'green-soft'})">🔧</div>
+        <div class="stat-card-icon" style="background:var(--${d.mant_en_proceso>0?'red-soft':'green-soft'})">${icon('llave')}</div>
         <span class="stat-trend ${d.mant_en_proceso>0?'stat-trend-err':'stat-trend-up'}">${d.mant_en_proceso>0?'Activos':'OK'}</span>
       </div>
       <div class="stat-value" style="color:var(--${d.mant_en_proceso>0?'red':'green'})">${d.mant_en_proceso||0}</div>
@@ -636,21 +641,21 @@ function _renderDashboard(){
 
   $('dashKpiRow').innerHTML=`
     <div class="kpi-mini" onclick="nav('asignaciones')">
-      <div class="kpi-mini-icon" style="background:var(--violet-soft)">📋</div>
+      <div class="kpi-mini-icon" style="background:var(--violet-soft)">${icon('portapapeles')}</div>
       <div>
         <div class="kpi-mini-val" style="color:var(--violet)">${asigAbiertas}</div>
         <div class="kpi-mini-lbl">Asignaciones abiertas</div>
       </div>
     </div>
     <div class="kpi-mini" onclick="nav('licencias')">
-      <div class="kpi-mini-icon" style="background:var(--blue-soft)">📜</div>
+      <div class="kpi-mini-icon" style="background:var(--blue-soft)">${icon('licencia')}</div>
       <div>
         <div class="kpi-mini-val" style="color:var(--blue)">${licsActivas}</div>
         <div class="kpi-mini-lbl">Licencias activas${licsVencen>0?` <span style="color:var(--amber);font-size:10px">(${licsVencen} por vencer)</span>`:''}</div>
       </div>
     </div>
     <div class="kpi-mini" onclick="nav('celulares')">
-      <div class="kpi-mini-icon" style="background:var(--green-soft)">📱</div>
+      <div class="kpi-mini-icon" style="background:var(--green-soft)">${icon('apps')}</div>
       <div>
         <div class="kpi-mini-val" style="color:var(--green)">${CELULARES.length}</div>
         <div class="kpi-mini-lbl">Celulares registrados <span style="color:var(--text3);font-size:10px">(${SIMCARDS.length} SIM)</span></div>
@@ -669,7 +674,7 @@ function _renderDashboard(){
       alertHTML+=`<div class="alert-item alert-vencido" onclick="nav('prestamos')">
         <div class="alert-dot"></div>
         <div class="alert-item-info">
-          <div class="alert-item-title">🔴 ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
+          <div class="alert-item-title">${icon('advertencia')} ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
           <div class="alert-item-sub">${escapeHtml(p.usuario_nombre)||'—'} · Venció hace ${Math.abs(dl)} día(s)</div>
         </div>
         <div class="alert-item-date">−${Math.abs(dl)}d</div>
@@ -680,7 +685,7 @@ function _renderDashboard(){
       alertHTML+=`<div class="alert-item alert-proximo" onclick="nav('prestamos')">
         <div class="alert-dot"></div>
         <div class="alert-item-info">
-          <div class="alert-item-title">🟡 ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
+          <div class="alert-item-title">${icon('reloj')} ${escapeHtml(p.equipo_nombre)||'Equipo desconocido'}</div>
           <div class="alert-item-sub">${escapeHtml(p.usuario_nombre)||'—'} · ${fmtDate(p.fecha_devolucion_esperada)}</div>
         </div>
         <div class="alert-item-date">+${dl}d</div>
@@ -730,22 +735,22 @@ function _renderDashboard(){
   // ── Indicadores operativos ─────────────────────────────────────────
   $('kpiList').innerHTML=`
     <div class="mini-list-item">
-      <div class="mli-icon" style="background:var(--red-soft)">⚠️</div>
+      <div class="mli-icon" style="background:var(--red-soft)">${icon('advertencia')}</div>
       <div class="mli-body"><div class="mli-title">Préstamos vencidos</div><div class="mli-sub">Sin devolver</div></div>
       <div class="mli-right" style="color:var(--${venc.length>0?'red':'green'})">${venc.length}</div>
     </div>
     <div class="mini-list-item">
-      <div class="mli-icon" style="background:var(--amber-soft)">🔧</div>
+      <div class="mli-icon" style="background:var(--amber-soft)">${icon('llave')}</div>
       <div class="mli-body"><div class="mli-title">Reparaciones activas</div><div class="mli-sub">En proceso</div></div>
       <div class="mli-right" style="color:var(--amber)">${d.mant_en_proceso||0}</div>
     </div>
     <div class="mini-list-item">
-      <div class="mli-icon" style="background:var(--violet-soft)">🔄</div>
+      <div class="mli-icon" style="background:var(--violet-soft)">${icon('repetir')}</div>
       <div class="mli-body"><div class="mli-title">Revisiones vencidas</div><div class="mli-sub">Requieren atención</div></div>
       <div class="mli-right" style="color:var(--${d.preventivos_vencidos>0?'red':'green'})">${d.preventivos_vencidos||0}</div>
     </div>
     <div class="mini-list-item">
-      <div class="mli-icon" style="background:var(--blue-soft)">🔁</div>
+      <div class="mli-icon" style="background:var(--blue-soft)">${icon('repetir')}</div>
       <div class="mli-body"><div class="mli-title">Equipos prestados</div><div class="mli-sub">Actualmente en uso</div></div>
       <div class="mli-right" style="color:var(--blue)">${d.prestamos_activos||0}</div>
     </div>`;
@@ -759,17 +764,17 @@ function _renderDashboard(){
   $('recentActivity').innerHTML=allEvents.slice(0,6).map(ev=>{
     if(ev.type==='mant'){
       return`<div class="mini-list-item">
-        <div class="mli-icon" style="background:${ev.tipoMant==='preventivo'?'var(--blue-soft)':'var(--orange-soft)'}">${ev.tipoMant==='preventivo'?'🛡️':'🔧'}</div>
+        <div class="mli-icon" style="background:${ev.tipoMant==='preventivo'?'var(--blue-soft)':'var(--orange-soft)'}">${ev.tipoMant==='preventivo'?icon('escudo'):icon('llave')}</div>
         <div class="mli-body"><div class="mli-title">${ev.title}</div><div class="mli-sub">${ev.sub}</div></div>
         <span class="bs ${bsClass(ev.estado)}">${bsLabel(ev.estado)}</span>
       </div>`;
     }
     return`<div class="mini-list-item">
-      <div class="mli-icon" style="background:var(--teal-soft)">🔁</div>
+      <div class="mli-icon" style="background:var(--teal-soft)">${icon('repetir')}</div>
       <div class="mli-body"><div class="mli-title">${ev.title}</div><div class="mli-sub">${ev.sub}</div></div>
       <span class="bs ${bsClass(ev.estado)}">${bsLabel(ev.estado)}</span>
     </div>`;
-  }).join('')||'<div class="empty"><div class="empty-icon">📋</div><h3>Sin actividad reciente</h3></div>';
+  }).join('')||'<div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-portapapeles"/></svg></div><h3>Sin actividad reciente</h3></div>';
 }
 
 /* ════════════════════════════════════════════════════
@@ -1018,7 +1023,7 @@ function renderEq(){
   
   const tb=$('eqTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon">💻</div><h3>Sin resultados</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-laptop"/></svg></div><h3>Sin resultados</h3></div></td></tr>`;
     // Limpiar pagination
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="eq"]');
@@ -1037,7 +1042,7 @@ function renderEq(){
     <tr ${isRetirado ? 'style="opacity:0.55;background:rgba(0,0,0,0.3)"' : ''}>
       <td data-label=""><input type="checkbox" ${eqSelectedIds.has(e.id)?'checked':''} onchange="toggleEqRow(${e.id},this)"></td>
       <td data-label="Equipo"><div class="av-cell">
-        <div class="tipo-av">${TIPO_ICON[tipoNombre]||'📦'}</div>
+        <div class="tipo-av">${TIPO_ICON[tipoNombre]||icon('caja')}</div>
         <div><div class="name">${escapeHtml(e.nombre)}</div><div class="sub">${escapeHtml([e.marca,e.modelo].filter(Boolean).join(' '))}</div></div>
       </div></td>
       <td data-label="Tipo"><span style="font-size:12px;color:var(--text3)">${escapeHtml(tipoNombre)}</span></td>
@@ -1462,7 +1467,7 @@ function renderTipos(){
   
   const tbody=$('tiposTbody');
   if(!filtered.length){
-    tbody.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon">📦</div><h3>Sin tipos</h3></div></td></tr>';
+    tbody.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-caja"/></svg></div><h3>Sin tipos</h3></div></td></tr>';
     const wrapper=tbody.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="tipos"]');
     if(oldPagination) oldPagination.remove();
@@ -1549,7 +1554,7 @@ async function saveEditarTipo(){
     renderTipos();
     updateTiposInModal();
     close('ovEditarTipo');
-    toast(`Tipo "${nombre}" actualizado correctamente ✅`,'ok');
+    toast(`Tipo "${nombre}" actualizado correctamente`,'ok');
     editTipoId=null;
   } catch(e) {
     toast('Error al actualizar tipo: '+e.message,'err');
@@ -1600,7 +1605,7 @@ function renderEntregas(){
 
   const tbody=$('entregaTbody');
   if(!filtered.length){
-    tbody.innerHTML='<tr><td colspan="8"><div class="empty"><div class="empty-icon">📖</div><h3>Sin registros</h3></div></td></tr>';
+    tbody.innerHTML='<tr><td colspan="8"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-libro"/></svg></div><h3>Sin registros</h3></div></td></tr>';
     const wrapper=tbody.parentElement.parentElement;
     wrapper.querySelector('[data-pagination="entrega"]')?.remove();
     return;
@@ -1667,7 +1672,7 @@ function _initEntregaSignPad(){
     canvas.style.touchAction='none';
     const updateStatus=()=>{
       const st=$('entregaSigStatus');
-      if(_entregaSignPad&&!_entregaSignPad.isEmpty()){st.textContent='✅ Firmado';st.style.color='var(--green)';}
+      if(_entregaSignPad&&!_entregaSignPad.isEmpty()){st.textContent='Firmado';st.style.color='var(--green)';}
       else{st.textContent='Sin firmar';st.style.color='var(--text3)';}
     };
     canvas.addEventListener('pointerdown',updateStatus);
@@ -1736,8 +1741,8 @@ async function saveEntrega(){
   const identificacion=$('entregaIdentificacion').value.trim();
 
   if(!nombres||!apellidos||!correo||!telefono||!identificacion){toast('Completa todos los campos','err');return;}
-  if(!_entregaSignPad||_entregaSignPad.isEmpty()){toast('⚠️ Dibuja la firma antes de guardar','err');return;}
-  if(!_entregaFotoBlob){toast('⚠️ Sube o toma una foto de evidencia','err');return;}
+  if(!_entregaSignPad||_entregaSignPad.isEmpty()){toast('Dibuja la firma antes de guardar','err');return;}
+  if(!_entregaFotoBlob){toast('Sube o toma una foto de evidencia','err');return;}
 
   const firmaDataURL=_entregaSignPad.canvas.toDataURL('image/jpeg',0.85);
   const firmaBlob=dataURLtoBlob(firmaDataURL);
@@ -1758,7 +1763,7 @@ async function saveEntrega(){
     ENTREGAS.unshift(data);
     renderEntregas();
     close('ovEntrega');
-    toast('Registro guardado correctamente ✅','ok');
+    toast('Registro guardado correctamente','ok');
   }catch(e){
     toast('Error al guardar: '+e.message,'err');
   }
@@ -1794,7 +1799,7 @@ function renderRoles(){
   
   const tbody=$('rolesTbody');
   if(!filtered.length){
-    tbody.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon">🔐</div><h3>Sin roles</h3></div></td></tr>';
+    tbody.innerHTML='<tr><td colspan="5"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-candado"/></svg></div><h3>Sin roles</h3></div></td></tr>';
     const wrapper=tbody.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="roles"]');
     if(oldPagination) oldPagination.remove();
@@ -1897,7 +1902,7 @@ async function saveRol(){
     ROLES.sort((a,b)=>a.nombre.localeCompare(b.nombre));
     renderRoles();
     close('ovTipoRol');
-    toast(editRolId?'Rol actualizado correctamente ✅':'Rol creado correctamente ✅','ok');
+    toast(editRolId?'Rol actualizado correctamente':'Rol creado correctamente','ok');
     editRolId=null;
   } catch(e) {
     toast('Error al guardar rol: '+e.message,'err');
@@ -1929,7 +1934,7 @@ function renderPermisos(){
   if(!cont)return;
   const areas=Object.keys(PERMISOS.areas||{}).sort();
   if(!areas.length){
-    cont.innerHTML='<div class="empty"><div class="empty-icon">🔐</div><h3>Sin áreas restringidas</h3><p>Crea una arriba y marca los módulos a los que puede entrar.</p></div>';
+    cont.innerHTML='<div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-candado"/></svg></div><h3>Sin áreas restringidas</h3><p>Crea una arriba y marca los módulos a los que puede entrar.</p></div>';
     return;
   }
   cont.innerHTML=`<div class="tbl-wrap"><table><thead><tr>
@@ -1945,7 +1950,7 @@ function renderPermisos(){
   </tbody><tfoot><tr>
     <td><strong>Guardar / eliminar</strong></td>
     ${areas.map(a=>`<td style="text-align:center;white-space:nowrap">
-      <button class="btn btn-sm btn-primary" onclick="guardarPermisosArea('${a}')" title="Guardar permisos de ${a}">💾 Guardar</button>
+      <button class="btn btn-sm btn-primary" onclick="guardarPermisosArea('${a}')" title="Guardar permisos de ${a}">${icon('check')} Guardar</button>
       <button class="btn btn-sm btn-ghost" onclick="eliminarAreaAcceso('${a}')" title="Eliminar área"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
     </td>`).join('')}
     <td></td>
@@ -1959,15 +1964,15 @@ function _modulosMarcadosDeArea(area){
 async function guardarPermisosArea(area){
   const modulos=_modulosMarcadosDeArea(area);
   const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'PUT',{modulos});
-  if(res.error){toast('❌ '+res.error,'err');return;}
+  if(res.error){toast(res.error,'err');return;}
   PERMISOS.areas[area]=modulos;
-  toast(`✅ Permisos de "${area}" actualizados`,'ok');
+  toast(`Permisos de "${area}" actualizados`,'ok');
 }
 
 async function eliminarAreaAcceso(area){
   if(!confirm(`¿Eliminar el área de acceso "${area}"? Solo es posible si ningún usuario la tiene asignada.`))return;
   const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'DELETE');
-  if(res.error){toast('❌ '+res.error,'err');return;}
+  if(res.error){toast(res.error,'err');return;}
   delete PERMISOS.areas[area];
   renderPermisos();
   toast(`Área "${area}" eliminada`,'info');
@@ -1976,15 +1981,15 @@ async function eliminarAreaAcceso(area){
 async function crearAreaAcceso(){
   const input=$('nuevaAreaInput');
   const area=(input.value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');
-  if(!area){toast('❌ Escribe un nombre para la nueva área','err');return;}
-  if(area==='admin'){toast('❌ "admin" ya existe y no se puede restringir','err');return;}
-  if(PERMISOS.areas[area]){toast('❌ Esa área ya existe','err');return;}
+  if(!area){toast('Escribe un nombre para la nueva área','err');return;}
+  if(area==='admin'){toast('"admin" ya existe y no se puede restringir','err');return;}
+  if(PERMISOS.areas[area]){toast('Esa área ya existe','err');return;}
   const res=await api(`/api/permisos/${encodeURIComponent(area)}`,'PUT',{modulos:[]});
-  if(res.error){toast('❌ '+res.error,'err');return;}
+  if(res.error){toast(res.error,'err');return;}
   PERMISOS.areas[area]=[];
   input.value='';
   renderPermisos();
-  toast(`✅ Área "${area}" creada — marca sus módulos y guarda`,'ok');
+  toast(`Área "${area}" creada — marca sus módulos y guarda`,'ok');
 }
 
 /* ════════════════════════════════════════════════════
@@ -2050,7 +2055,7 @@ function renderMant(){
   
   const tb=$('mantTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon">🔧</div><h3>Sin registros</h3><p>Agrega mantenimientos desde aquí o desde la hoja de vida</p></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-llave"/></svg></div><h3>Sin registros</h3><p>Agrega mantenimientos desde aquí o desde la hoja de vida</p></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="mant"]');
     if(oldPagination) oldPagination.remove();
@@ -2060,7 +2065,7 @@ function renderMant(){
     const overdue=m.proxima_revision&&m.proxima_revision<TODAY&&m.estado==='completado';
     return`<tr>
       <td data-label="Equipo"><div class="av-cell">
-        <div class="tipo-av">${TIPO_ICON[m.equipo_tipo]||'📦'}</div>
+        <div class="tipo-av">${TIPO_ICON[m.equipo_tipo]||icon('caja')}</div>
         <div class="name">${escapeHtml(m.equipo_nombre)}</div>
       </div></td>
       <td data-label="Tipo"><span class="bs ${bsClass(m.tipo)}">${bsLabel(m.tipo)}</span></td>
@@ -2069,7 +2074,7 @@ function renderMant(){
       <td data-label="Técnico" style="color:var(--text3)">${escapeHtml(m.tecnico)||'—'}</td>
       <td data-label="Costo" class="mono">${m.costo?fmt(m.costo):'—'}</td>
       <td data-label="Estado"><span class="bs ${bsClass(m.estado)}">${bsLabel(m.estado)}</span></td>
-      <td data-label="Próx. Revisión" class="mono" style="color:${overdue?'var(--red)':'var(--text3)'}">${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</td>
+      <td data-label="Próx. Revisión" class="mono" style="color:${overdue?'var(--red)':'var(--text3)'}">${fmtDate(m.proxima_revision)}${overdue?' '+icon('advertencia'):''}</td>
       <td data-label="Acciones"><div class="act-cell">
         ${m.estado!=='completado'&&m.estado!=='cancelado'?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})"><svg class="icon icon-check"><use href="#icon-check"/></svg></button>`:''}
         <button class="btn btn-ghost btn-icon btn-sm" title="Línea de tiempo del equipo" onclick="openMantTimeline(${m.equipo_id})"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg></button>
@@ -2206,7 +2211,8 @@ async function uploadFotoEquipo(input){
   };
   reader.readAsDataURL(file);
 }
-const ADJUNTO_LABELS={factura:'🧾 Factura',garantia:'📜 Garantía',foto:'📷 Foto',informe:'🗒️ Informe',otro:'📄 Otro'};
+const ADJUNTO_LABELS={factura:'Factura',garantia:'Garantía',foto:'Foto',informe:'Informe',otro:'Otro'};
+const ADJUNTO_ICONS={factura:'recibo',garantia:'licencia',foto:'camara',informe:'documento',otro:'documento'};
 function renderAdjuntos(list){
   const div=$('hvAdjuntos');
   if(!list||!list.length){div.innerHTML='<div style="font-size:12px;color:var(--text3);padding:6px 0">Sin adjuntos</div>';return;}
@@ -2214,12 +2220,12 @@ function renderAdjuntos(list){
     const isPdf=(a.url||'').toLowerCase().includes('.pdf');
     const label=ADJUNTO_LABELS[a.tipo]||ADJUNTO_LABELS.otro;
     const body=isPdf
-      ?`<a href="${a.url}" target="_blank" style="display:flex;align-items:center;justify-content:center;width:100%;height:90px;background:var(--surface2);font-size:28px;text-decoration:none">📄</a>`
+      ?`<a href="${a.url}" target="_blank" style="display:flex;align-items:center;justify-content:center;width:100%;height:90px;background:var(--surface2);font-size:28px;text-decoration:none">${icon('documento')}</a>`
       :`<img src="${a.url}" alt="${label}" style="width:100%;height:90px;object-fit:cover;cursor:pointer" onclick="openImageLightbox('${a.url}','${label}')">`;
     return `<div style="width:130px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2)">
         ${body}
         <div style="padding:6px 8px;display:flex;flex-direction:column;gap:4px">
-          <div style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</div>
+          <div style="font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px">${icon(ADJUNTO_ICONS[a.tipo]||'documento')} ${label}</div>
           <button class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteAdjunto(${a.id})"><svg class="icon icon-eliminar"><use href="#icon-eliminar"/></svg></button>
         </div>
       </div>`;
@@ -2276,7 +2282,7 @@ async function refreshHV(){
   _hvEventsCache=hvs;
   // Mants section — misma línea de tiempo visual que el historial de eventos
   const hmDiv=$('hvMants');
-  if(!mants.length){hmDiv.innerHTML='<div class="empty" style="padding:20px"><div class="empty-icon">🔧</div><h3>Sin mantenimientos registrados</h3></div>'}
+  if(!mants.length){hmDiv.innerHTML='<div class="empty" style="padding:20px"><div class="empty-icon"><svg class="icon"><use href="#icon-llave"/></svg></div><h3>Sin mantenimientos registrados</h3></div>'}
   else{hmDiv.innerHTML='<div class="hv-tl">'+mants.map(m=>{
     const overdue=m.proxima_revision&&m.proxima_revision<TODAY&&m.estado!=='completado';
     const puedeCompletar=m.estado!=='completado'&&m.estado!=='cancelado';
@@ -2285,7 +2291,7 @@ async function refreshHV(){
       <div class="hv-card">
         <div class="hv-card-top">
           <div style="min-width:0">
-            <h4>${m.tipo==='preventivo'?'🛡️':m.tipo==='correctivo'?'🔧':'🔍'} ${bsLabel(m.tipo)}</h4>
+            <h4>${m.tipo==='preventivo'?icon('escudo'):m.tipo==='correctivo'?icon('llave'):icon('buscar')} ${bsLabel(m.tipo)}</h4>
             ${m.descripcion?`<p>${escapeHtml(m.descripcion)}</p>`:''}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -2296,27 +2302,27 @@ async function refreshHV(){
           </div>
         </div>
         <div class="hv-meta">
-          <span>📅 ${fmtDate(m.fecha)}</span>
-          ${m.tecnico?`<span>👤 ${escapeHtml(m.tecnico)}</span>`:''}
-          ${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}
-          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">🔄 Próx: ${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</span>`:''}
+          <span>${icon('calendario')} ${fmtDate(m.fecha)}</span>
+          ${m.tecnico?`<span>${icon('usuario')} ${escapeHtml(m.tecnico)}</span>`:''}
+          ${m.costo?`<span>${icon('dinero')} ${fmt(m.costo)}</span>`:''}
+          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">${icon('repetir')} Próx: ${fmtDate(m.proxima_revision)}${overdue?' '+icon('advertencia'):''}</span>`:''}
         </div>
       </div>
     </div>`;}).join('')+'</div>'}
   // Timeline: eventos HV + préstamos individuales + préstamos masivos mezclados por fecha
   const tlDiv=$('hvTimeline');
-  const hvIcons={adquisicion:'🟢',mantenimiento:'🟡',reparacion:'🔴',proceso:'🔵',otro:'⚪'};
+  const hvIcons={adquisicion:icon('agregar'),mantenimiento:icon('llave'),reparacion:icon('advertencia'),proceso:icon('reloj'),otro:icon('info')};
   const loanItems=(LOANS||[]).filter(l=>l.equipo_id===curHVId).map(l=>({_t:'loan',fecha:l.fecha_prestamo||'',_l:l}));
   const masivoItems=(LOANS_MASIVOS||[]).filter(l=>Array.isArray(l._equipos)&&l._equipos.includes(curHVId)).map(l=>({_t:'masivo',fecha:l.fecha_prestamo||'',_l:l}));
   const allItems=[...hvs.map(h=>({_t:'hv',fecha:h.fecha||'',_h:h})),...loanItems,...masivoItems].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-  if(!allItems.length){tlDiv.innerHTML='<div class="empty" style="padding:20px"><div class="empty-icon">📋</div><h3>Sin eventos registrados</h3></div>'}
+  if(!allItems.length){tlDiv.innerHTML='<div class="empty" style="padding:20px"><div class="empty-icon"><svg class="icon"><use href="#icon-portapapeles"/></svg></div><h3>Sin eventos registrados</h3></div>'}
   else{tlDiv.innerHTML='<div class="hv-tl">'+allItems.map(item=>{
     if(item._t==='hv'){const h=item._h;return`
     <div class="hv-item hv-${h.tipo}">
       <div class="hv-card">
         <div class="hv-card-top">
           <div>
-            <h4>${hvIcons[h.tipo]||'⚪'} ${escapeHtml(h.titulo)}</h4>
+            <h4>${hvIcons[h.tipo]||icon('info')} ${escapeHtml(h.titulo)}</h4>
             ${h.descripcion?`<p>${escapeHtml(h.descripcion)}</p>`:''}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -2326,8 +2332,8 @@ async function refreshHV(){
           </div>
         </div>
         <div class="hv-meta">
-          <span>📅 ${fmtDate(h.fecha)}</span>
-          ${h.responsable?`<span>👤 ${escapeHtml(h.responsable)}</span>`:''}
+          <span>${icon('calendario')} ${fmtDate(h.fecha)}</span>
+          ${h.responsable?`<span>${icon('usuario')} ${escapeHtml(h.responsable)}</span>`:''}
         </div>
       </div>
     </div>`;}
@@ -2336,15 +2342,15 @@ async function refreshHV(){
       <div class="hv-card" style="border-left:3px solid var(--blue)">
         <div class="hv-card-top">
           <div>
-            <h4>📤 Préstamo${esMasivo?' masivo':''}</h4>
-            <div style="font-size:12px;color:var(--text2);margin-top:2px">👤 ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>
+            <h4>${icon('exportar')} Préstamo${esMasivo?' masivo':''}</h4>
+            <div style="font-size:12px;color:var(--text2);margin-top:2px">${icon('usuario')} ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>
             ${l.notas?`<p style="margin-top:4px;font-size:12px">${escapeHtml(l.notas)}</p>`:''}
           </div>
           <span class="bs ${bsClass(l.estado)} bs-xs" style="flex-shrink:0">${bsLabel(l.estado)}</span>
         </div>
         <div class="hv-meta">
-          <span>📅 ${fmtDate(l.fecha_prestamo)}</span>
-          ${l.fecha_devolucion_esperada?`<span>⏳ Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}
+          <span>${icon('calendario')} ${fmtDate(l.fecha_prestamo)}</span>
+          ${l.fecha_devolucion_esperada?`<span>${icon('reloj')} Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}
         </div>
       </div>
     </div>`;
@@ -2371,7 +2377,7 @@ async function refreshHV(){
 const _HV_PRINT_CSS=`*{box-sizing:border-box;margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;font-size:12px;line-height:1.4}.hvp-page{width:210mm;padding:15mm}.hvp-head{display:flex;align-items:center;gap:14px;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:14px}.hvp-head img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid #ccc}.hvp-head h1{font-size:18px}.hvp-head p{font-size:12px;color:#555;margin-top:2px}.hvp-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}.hvp-meta div{border:1px solid #ddd;border-radius:4px;padding:6px 8px}.hvp-meta .l{font-size:9px;text-transform:uppercase;color:#888}.hvp-meta .v{font-size:12px;font-weight:600;margin-top:2px}.hvp-sec{margin-bottom:16px}.hvp-sec h2{font-size:13px;border-bottom:1px solid #bbb;padding-bottom:4px;margin-bottom:8px}.hvp-row{border:1px solid #ddd;border-radius:4px;padding:6px 10px;margin-bottom:6px;break-inside:avoid}.hvp-row .t{font-weight:600;font-size:12px}.hvp-row .d{font-size:11px;color:#333;margin-top:2px}.hvp-row .m{font-size:10px;color:#666;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}.hvp-empty{font-size:11px;color:#888;padding:4px 0}.hvp-adj{display:flex;flex-wrap:wrap;gap:6px}.hvp-adj span{font-size:10px;border:1px solid #ddd;border-radius:4px;padding:3px 6px}@page{size:letter;margin:12mm}`;
 
 function _buildHVPrintHTML(e,timelineItems,mants,resps,adjuntos){
-  const hvIcons={adquisicion:'🟢',mantenimiento:'🟡',reparacion:'🔴',proceso:'🔵',otro:'⚪'};
+  const hvIcons={adquisicion:icon('agregar'),mantenimiento:icon('llave'),reparacion:icon('advertencia'),proceso:icon('reloj'),otro:icon('info')};
   const metaHtml=`<div class="hvp-meta">
     <div><div class="l">Estado</div><div class="v">${bsLabel(e.estado)}</div></div>
     <div><div class="l">Valor</div><div class="v">${fmt(e.valor)}</div></div>
@@ -2381,14 +2387,14 @@ function _buildHVPrintHTML(e,timelineItems,mants,resps,adjuntos){
   const respHtml=!resps.length?'<div class="hvp-empty">Sin historial de responsables</div>':resps.map(r=>`
     <div class="hvp-row"><div class="t">${escapeHtml(r.responsable)}${r.estado==='actual'?' · ACTUAL':''}</div><div class="d">Desde: ${fmtDate(r.fecha)}</div>${r.notas?`<div class="d">${escapeHtml(r.notas)}</div>`:''}</div>`).join('');
   const mantsHtml=!mants.length?'<div class="hvp-empty">Sin mantenimientos registrados</div>':mants.map(m=>`
-    <div class="hvp-row"><div class="t">${m.tipo==='preventivo'?'🛡️':'🔧'} ${bsLabel(m.tipo)} · ${bsLabel(m.estado)}</div><div class="d">${escapeHtml(m.descripcion)||''}</div>
-    <div class="m"><span>📅 ${fmtDate(m.fecha)}</span>${m.tecnico?`<span>👤 ${escapeHtml(m.tecnico)}</span>`:''}${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}${m.proxima_revision?`<span>🔄 Próx: ${fmtDate(m.proxima_revision)}</span>`:''}</div></div>`).join('');
+    <div class="hvp-row"><div class="t">${m.tipo==='preventivo'?icon('escudo'):icon('llave')} ${bsLabel(m.tipo)} · ${bsLabel(m.estado)}</div><div class="d">${escapeHtml(m.descripcion)||''}</div>
+    <div class="m"><span>${icon('calendario')} ${fmtDate(m.fecha)}</span>${m.tecnico?`<span>${icon('usuario')} ${escapeHtml(m.tecnico)}</span>`:''}${m.costo?`<span>${icon('dinero')} ${fmt(m.costo)}</span>`:''}${m.proxima_revision?`<span>${icon('repetir')} Próx: ${fmtDate(m.proxima_revision)}</span>`:''}</div></div>`).join('');
   const tlHtml=!timelineItems.length?'<div class="hvp-empty">Sin eventos registrados</div>':timelineItems.map(item=>{
-    if(item._t==='hv'){const h=item._h;return`<div class="hvp-row"><div class="t">${hvIcons[h.tipo]||'⚪'} ${escapeHtml(h.titulo)} (${bsLabel(h.tipo)})</div>${h.descripcion?`<div class="d">${escapeHtml(h.descripcion)}</div>`:''}<div class="m"><span>📅 ${fmtDate(h.fecha)}</span>${h.responsable?`<span>👤 ${escapeHtml(h.responsable)}</span>`:''}</div></div>`;}
+    if(item._t==='hv'){const h=item._h;return`<div class="hvp-row"><div class="t">${hvIcons[h.tipo]||icon('info')} ${escapeHtml(h.titulo)} (${bsLabel(h.tipo)})</div>${h.descripcion?`<div class="d">${escapeHtml(h.descripcion)}</div>`:''}<div class="m"><span>${icon('calendario')} ${fmtDate(h.fecha)}</span>${h.responsable?`<span>${icon('usuario')} ${escapeHtml(h.responsable)}</span>`:''}</div></div>`;}
     const l=item._l;const esMasivo=item._t==='masivo';
-    return`<div class="hvp-row"><div class="t">📤 Préstamo${esMasivo?' masivo':''} · ${bsLabel(l.estado)}</div><div class="d">👤 ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>${l.notas?`<div class="d">${escapeHtml(l.notas)}</div>`:''}<div class="m"><span>📅 ${fmtDate(l.fecha_prestamo)}</span>${l.fecha_devolucion_esperada?`<span>⏳ Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}</div></div>`;
+    return`<div class="hvp-row"><div class="t">${icon('exportar')} Préstamo${esMasivo?' masivo':''} · ${bsLabel(l.estado)}</div><div class="d">${icon('usuario')} ${escapeHtml(l.usuario_nombre)||'—'}${l.departamento?` · ${escapeHtml(l.departamento)}`:''}</div>${l.notas?`<div class="d">${escapeHtml(l.notas)}</div>`:''}<div class="m"><span>${icon('calendario')} ${fmtDate(l.fecha_prestamo)}</span>${l.fecha_devolucion_esperada?`<span>${icon('reloj')} Dev. esperada: ${fmtDate(l.fecha_devolucion_esperada)}</span>`:''}</div></div>`;
   }).join('');
-  const adjHtml=!adjuntos.length?'':`<div class="hvp-sec"><h2>📎 Adjuntos</h2><div class="hvp-adj">${adjuntos.map(a=>`<span>${ADJUNTO_LABELS[a.tipo]||ADJUNTO_LABELS.otro}: ${escapeHtml(a.nombre_archivo||(a.url||'').split('/').pop())}</span>`).join('')}</div></div>`;
+  const adjHtml=!adjuntos.length?'':`<div class="hvp-sec"><h2>${icon('adjunto')} Adjuntos</h2><div class="hvp-adj">${adjuntos.map(a=>`<span>${icon(ADJUNTO_ICONS[a.tipo]||'documento')} ${ADJUNTO_LABELS[a.tipo]||ADJUNTO_LABELS.otro}: ${escapeHtml(a.nombre_archivo||(a.url||'').split('/').pop())}</span>`).join('')}</div></div>`;
   return`<div class="hvp-page">
     <div class="hvp-head">
       ${e.foto_url?`<img src="${e.foto_url}" alt="">`:''}
@@ -2396,9 +2402,9 @@ function _buildHVPrintHTML(e,timelineItems,mants,resps,adjuntos){
     </div>
     ${metaHtml}
     ${adjHtml}
-    <div class="hvp-sec"><h2>👤 Responsables</h2>${respHtml}</div>
-    <div class="hvp-sec"><h2>🔧 Mantenimientos</h2>${mantsHtml}</div>
-    <div class="hvp-sec"><h2>📋 Historial de eventos</h2>${tlHtml}</div>
+    <div class="hvp-sec"><h2>${icon('usuario')} Responsables</h2>${respHtml}</div>
+    <div class="hvp-sec"><h2>${icon('llave')} Mantenimientos</h2>${mantsHtml}</div>
+    <div class="hvp-sec"><h2>${icon('portapapeles')} Historial de eventos</h2>${tlHtml}</div>
   </div>`;
 }
 
@@ -2461,7 +2467,7 @@ async function openMantTimeline(equipoId){
   _mantTlEquipoId=equipoId;
   const e=EQ.find(x=>x.id===equipoId);
   $('mantTlSub').textContent=e?`${e.nombre} · ${e.tipo_nombre||e.tipo||''}`:'Historial cronológico del equipo';
-  $('mantTlContent').innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon">⏳</div><h3>Cargando…</h3></div>';
+  $('mantTlContent').innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon"><svg class="icon"><use href="#icon-reloj"/></svg></div><h3>Cargando…</h3></div>';
   open('ovMantTimeline');
   const r=await api('/api/equipos/'+equipoId+'/mantenimientos');
   renderMantTimeline(Array.isArray(r)?r:[]);
@@ -2469,7 +2475,7 @@ async function openMantTimeline(equipoId){
 function renderMantTimeline(mants){
   const div=$('mantTlContent');
   if(!mants.length){
-    div.innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon">🔧</div><h3>Sin mantenimientos registrados</h3><p>Usa "+ Nuevo" para registrar el primero</p></div>';
+    div.innerHTML='<div class="empty" style="padding:30px"><div class="empty-icon"><svg class="icon"><use href="#icon-llave"/></svg></div><h3>Sin mantenimientos registrados</h3><p>Usa "+ Nuevo" para registrar el primero</p></div>';
     return;
   }
   const sorted=[...mants].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
@@ -2481,21 +2487,21 @@ function renderMantTimeline(mants){
       <div class="hv-card">
         <div class="hv-card-top">
           <div style="min-width:0">
-            <h4>${m.tipo==='preventivo'?'🛡️':m.tipo==='correctivo'?'🔧':'🔍'} ${bsLabel(m.tipo)}</h4>
+            <h4>${m.tipo==='preventivo'?icon('escudo'):m.tipo==='correctivo'?icon('llave'):icon('buscar')} ${bsLabel(m.tipo)}</h4>
             ${m.descripcion?`<p>${escapeHtml(m.descripcion)}</p>`:''}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <span class="bs ${bsClass(m.estado)} bs-xs">${bsLabel(m.estado)}</span>
-            ${puedeCompletar?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})">✅</button>`:''}
-            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMantFromTimeline(${m.id})">✏️</button>
-            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMantFromTimeline(${m.id})">🗑️</button>
+            ${puedeCompletar?`<button class="btn btn-teal btn-icon btn-sm" title="Marcar como completado" onclick="quickCompleteMant(${m.id})">${icon('check')}</button>`:''}
+            <button class="btn btn-ghost btn-icon btn-sm" title="Editar" onclick="editMantFromTimeline(${m.id})">${icon('editar')}</button>
+            <button class="btn btn-danger btn-icon btn-sm" title="Eliminar" onclick="delMantFromTimeline(${m.id})">${icon('eliminar')}</button>
           </div>
         </div>
         <div class="hv-meta">
-          <span>📅 ${fmtDate(m.fecha)}</span>
-          ${m.tecnico?`<span>👤 ${m.tecnico}</span>`:''}
-          ${m.costo?`<span>💰 ${fmt(m.costo)}</span>`:''}
-          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">🔄 Próx: ${fmtDate(m.proxima_revision)}${overdue?' ⚠':''}</span>`:''}
+          <span>${icon('calendario')} ${fmtDate(m.fecha)}</span>
+          ${m.tecnico?`<span>${icon('usuario')} ${m.tecnico}</span>`:''}
+          ${m.costo?`<span>${icon('dinero')} ${fmt(m.costo)}</span>`:''}
+          ${m.proxima_revision?`<span style="color:${overdue?'var(--red)':'var(--text3)'}">${icon('repetir')} Próx: ${fmtDate(m.proxima_revision)}${overdue?' '+icon('advertencia'):''}</span>`:''}
         </div>
       </div>
     </div>`;}).join('')+'</div>';
@@ -2613,7 +2619,7 @@ function renderUsr(){
   
   const tb=$('usrTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon">👥</div><h3>Sin resultados</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-usuarios"/></svg></div><h3>Sin resultados</h3></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="usu"]');
     if(oldPagination) oldPagination.remove();
@@ -2765,12 +2771,12 @@ async function saveUsr(){
   const teniaAcceso = !!(usrActual && usrActual.area_acceso && usrActual.area_acceso!=='sin_acceso');
 
   // Validaciones
-  if(!nombre) { toast('❌ Falta: Nombre completo','err'); return; }
-  if(!email) { toast('❌ Falta: Email','err'); return; }
-  if(tieneAcceso && !editUsrId && !password) { toast('❌ Falta: Contraseña (mín 6 caracteres)','err'); return; }
-  if(tieneAcceso && password && password.length<6) { toast('❌ La contraseña debe tener al menos 6 caracteres','err'); return; }
-  if(!rolId) { toast('❌ Falta: Cargo','err'); return; }
-  if(!departamento) { toast('❌ El cargo no tiene departamento','err'); return; }
+  if(!nombre) { toast('Falta: Nombre completo','err'); return; }
+  if(!email) { toast('Falta: Email','err'); return; }
+  if(tieneAcceso && !editUsrId && !password) { toast('Falta: Contraseña (mín 6 caracteres)','err'); return; }
+  if(tieneAcceso && password && password.length<6) { toast('La contraseña debe tener al menos 6 caracteres','err'); return; }
+  if(!rolId) { toast('Falta: Cargo','err'); return; }
+  if(!departamento) { toast('El cargo no tiene departamento','err'); return; }
 
   const data = {
     nombre, email,
@@ -2804,17 +2810,17 @@ async function saveUsr(){
       await api('/api/usuarios', 'POST', data);
     
     if(res.error) {
-      toast('❌ ' + res.error, 'err');
+      toast(res.error, 'err');
     } else {
       close('ovUsr');
       await _refreshUsr();DASH=computeDash();
       renderUsr();
       renderDashboard();
-      toast(editUsrId ? '✅ Usuario actualizado' : '✅ Usuario creado', 'ok');
+      toast(editUsrId ? 'Usuario actualizado' : 'Usuario creado', 'ok');
       editUsrId = null;
     }
   } catch(e) {
-    toast('❌ Error: ' + e.message, 'err');
+    toast('Error: ' + e.message, 'err');
   } finally {
     isSubmitting = false;
     btn.disabled = false;
@@ -2917,7 +2923,7 @@ function renderCamposDocumento(){
 async function generarDocumento(){
   if(isSubmitting)return;
   const tipoId=parseInt($('docTipoSelect').value||'0');
-  if(!tipoId){toast('❌ Selecciona un tipo de documento','err');return;}
+  if(!tipoId){toast('Selecciona un tipo de documento','err');return;}
   const tipo=TIPOS_DOCUMENTO.find(t=>t.id===tipoId);
 
   const datos_adicionales={};
@@ -2933,16 +2939,16 @@ async function generarDocumento(){
   try{
     const res=await api(`/api/usuarios/${curDocUsrId}/documentos/generar`,'POST',{tipo_documento_id:tipoId,datos_adicionales});
     if(res.error){
-      toast('❌ '+res.error,'err');
+      toast(res.error,'err');
     }else{
-      toast('✅ Documento generado','ok');
+      toast('Documento generado','ok');
       if(res.advertencia) toast(res.advertencia,'warn');
       if(res.archivo_url) window.open(res.archivo_url,'_blank');
       await refreshDocumentosHistorial();
       curDocUsrFull=await api('/api/usuarios/'+curDocUsrId);
     }
   }catch(e){
-    toast('❌ Error: '+e.message,'err');
+    toast('Error: '+e.message,'err');
   }finally{
     isSubmitting=false;
     btn.disabled=false;
@@ -3035,7 +3041,7 @@ function renderLicenses(){
   
   const tb=$('licenseTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon">📜</div><h3>Sin licencias</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-licencia"/></svg></div><h3>Sin licencias</h3></div></td></tr>`;
     // Limpiar pagination
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="license"]');
@@ -3214,7 +3220,7 @@ function renderAplicativos(){
   
   const tb=$('aplicativoTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon">📱</div><h3>Sin aplicativos</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-apps"/></svg></div><h3>Sin aplicativos</h3></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="aplicativo"]');
     if(oldPagination) oldPagination.remove();
@@ -3390,7 +3396,7 @@ function renderCelulares(){
   
   const tb=$('celularTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="empty-icon">📞</div><h3>Sin celulares</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="7"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-celular"/></svg></div><h3>Sin celulares</h3></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="celular"]');
     if(oldPagination) oldPagination.remove();
@@ -3529,7 +3535,7 @@ async function showSimsDelCelular(celular_id){
   const simsActuales=Array.isArray(celular.simcard)?celular.simcard:[];
   
   let html=`<div style="display:flex;gap:12px;margin-bottom:16px">
-    <button class="btn btn-secondary" style="flex:1;border-bottom:3px solid var(--blue);cursor:pointer" onclick="switchSimTab('actual')">📱 SIM Actuales (${simsActuales.length})</button>
+    <button class="btn btn-secondary" style="flex:1;border-bottom:3px solid var(--blue);cursor:pointer" onclick="switchSimTab('actual')">${icon('simcard')} SIM Actuales (${simsActuales.length})</button>
     <button class="btn btn-secondary" style="flex:1;cursor:pointer" onclick="switchSimTab('historial')"><svg class="icon icon-reloj"><use href="#icon-reloj"/></svg> Historial (${historial.length})</button>
   </div>`;
   
@@ -3673,7 +3679,7 @@ function renderSimcards(){
   
   const tb=$('simcardTbody');
   if(!rows.length){
-    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon">🆔</div><h3>Sin SIM cards</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="8"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-simcard"/></svg></div><h3>Sin SIM cards</h3></div></td></tr>`;
     const wrapper=tb.parentElement.parentElement;
     const oldPagination=wrapper.querySelector('[data-pagination="simcard"]');
     if(oldPagination) oldPagination.remove();
@@ -3683,7 +3689,7 @@ function renderSimcards(){
   tb.innerHTML=pageData.map(s=>{
     const cel=s.celular?s.celular:null;
     const numColor=s.estado==='bloqueado'?'var(--red)':'var(--text)';
-    const appLabel=s.app==='whatsapp_business'?'📱 WA Business':'💬 WA Messenger';
+    const appLabel=s.app==='whatsapp_business'?'WA Business':'WA Messenger';
     return`<tr>
       <td data-label="Número" class="mono"><strong style="color:${numColor}">${escapeHtml(s.numero)}</strong><br><small style="font-size:11px;opacity:0.7">${appLabel}</small></td>
       <td data-label="Operador"><span style="font-size:12px;background:var(--teal-soft);color:var(--teal);padding:4px 8px;border-radius:4px;display:inline-block">${escapeHtml(s.operador)}</span></td>
@@ -3789,7 +3795,7 @@ async function showBloqueoDetalle(sim_id){
     const tb=$('bloqueoDetalleTbody');
     
     if(!bloqueosList.length){
-      tb.innerHTML=`<tr><td colspan="4"><div class="empty" style="padding:30px"><div class="empty-icon">🚫</div><h3>Sin bloqueos</h3></div></td></tr>`;
+      tb.innerHTML=`<tr><td colspan="4"><div class="empty" style="padding:30px"><div class="empty-icon"><svg class="icon"><use href="#icon-bloqueo"/></svg></div><h3>Sin bloqueos</h3></div></td></tr>`;
     }else{
       tb.innerHTML=bloqueosList.map(b=>`<tr>
         <td data-label="Fecha Bloqueo" class="mono">${fmtDate(b.fecha_bloqueo)}</td>
@@ -3982,7 +3988,7 @@ function renderLoan(){
 
   const tb=$('loanTbody');
   if(!allRows.length){
-    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon">🔁</div><h3>Sin préstamos</h3></div></td></tr>`;
+    tb.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-repetir"/></svg></div><h3>Sin préstamos</h3></div></td></tr>`;
     $('loanPaginationContainer').innerHTML='';
     return;
   }
@@ -3996,7 +4002,7 @@ function renderLoan(){
     if(p._tipo==='masivo'){
       return`<tr style="${rowBg}">
         <td data-label="Equipo"><div class="av-cell">
-          <div class="tipo-av">📦</div>
+          <div class="tipo-av">${icon('caja')}</div>
           <div>
             <div class="name" style="font-weight:600">${p.num_equipos||0} equipo(s)</div>
             <span style="font-size:10px;font-weight:700;color:var(--blue);background:rgba(99,179,237,.15);padding:2px 6px;border-radius:4px">MASIVO</span>
@@ -4011,7 +4017,7 @@ function renderLoan(){
         </td>
         <td data-label="Devuelto" class="mono">${fmtDate(p.fecha_devolucion_real)}</td>
         <td data-label="Estado"><span class="bs ${overdue?'bs-vencido':bsClass(p.estado,'loan')}">${overdue?'Vencido':bsLabel(p.estado,'loan')}</span></td>
-        <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?'✅ Aceptó':'⏳ Pendiente'}</span>${p.firma_url?'<br><span style="font-size:10px;color:var(--teal)">✍ Firmado</span>':''}</td>
+        <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?icon('check')+' Aceptó':icon('reloj')+' Pendiente'}</span>${p.firma_url?`<br><span style="font-size:10px;color:var(--teal)">${icon('firma')} Firmado</span>`:''}</td>
         <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.notas)||'—'}</td>
         <td data-label="Acciones"><div class="act-cell">
           <button class="btn btn-primary btn-sm" onclick="viewLoanMasivoItems(${p.id})"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Ver equipos</button>
@@ -4025,7 +4031,7 @@ function renderLoan(){
 
     return`<tr style="${rowBg}">
       <td data-label="Equipo"><div class="av-cell">
-        <div class="tipo-av">${TIPO_ICON[p.equipo_tipo]||'📦'}</div>
+        <div class="tipo-av">${TIPO_ICON[p.equipo_tipo]||icon('caja')}</div>
         <div class="name">${escapeHtml(p.equipo_nombre)}</div>
       </div></td>
       <td data-label="Responsable">${escapeHtml(p.usuario_nombre)}<div style="font-size:11px;color:var(--text3)">${escapeHtml(p.departamento)||''}</div></td>
@@ -4037,7 +4043,7 @@ function renderLoan(){
       </td>
       <td data-label="Devuelto" class="mono">${fmtDate(p.fecha_devolucion_real)}</td>
       <td data-label="Estado"><span class="bs ${overdue?'bs-vencido':bsClass(p.estado)}">${overdue?'Vencido':bsLabel(p.estado)}</span></td>
-      <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?'✅ Aceptó':'⏳ Pendiente'}</span></td>
+      <td data-label="Términos"><span style="font-weight:600;color:${p.terminos_aceptados?'var(--green)':'var(--text3)'}">${p.terminos_aceptados?icon('check')+' Aceptó':icon('reloj')+' Pendiente'}</span></td>
       <td data-label="Notas" style="max-width:140px;font-size:12px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.notas)||'—'}</td>
       <td data-label="Acciones"><div class="act-cell">
         <button class="btn btn-info btn-sm" onclick="viewLoanDetails(${p.id})" title="Ver detalles"><svg class="icon icon-ver"><use href="#icon-ver"/></svg> Detalles</button>
@@ -4151,7 +4157,7 @@ function _onLmScanSuccess(text){
   }
   _lmSelectedIds.push(targetId);
   _lmRenderChips();
-  toast(`${eq.nombre} agregado ✓`,'ok');
+  toast(`${eq.nombre} agregado`,'ok');
 }
 
 function openLoanMasivoModal(){
@@ -4231,7 +4237,7 @@ function filterEquiposMasivo(){
   // (así se comporta un escáner de código de barras tipo teclado).
   _masivoScanTimer=setTimeout(()=>{
     const exact=base.find(e=>(e.serial&&e.serial.toLowerCase()===ql)||String(e.id)===q);
-    if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado ✓`,'ok');}
+    if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado`,'ok');}
   },150);
 }
 
@@ -4251,7 +4257,7 @@ function filterEquiposMasivoKey(e){
   const ql=q.toLowerCase();
   // Coincidencia exacta por serial o ID (escáner de código de barras)
   const exact=base.find(eq=>(eq.serial&&eq.serial.toLowerCase()===ql)||String(eq.id)===q);
-  if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado ✓`,'ok');return;}
+  if(exact){_lmAddEquipo(exact.id);toast(`${exact.nombre} agregado`,'ok');return;}
   toast('Código/serial no encontrado — escanea o escribe el código exacto del equipo','err');
 }
 
@@ -4284,7 +4290,7 @@ async function saveLoanMasivo(){
     close('ovLoanMasivo');
     await Promise.all([_refreshLoans(),_refreshLoansMasivos()]);
     DASH=computeDash();renderLoan();renderDashboard();
-    toast(`Préstamo masivo registrado con ${_lmSelectedIds.length} equipo(s) ✅`,'ok');
+    toast(`Préstamo masivo registrado con ${_lmSelectedIds.length} equipo(s)`,'ok');
   }catch(e){
     toast('Error al registrar: '+e.message,'err');
   }finally{
@@ -4408,7 +4414,7 @@ async function addEquipoToMasivo(masivoId,equipoId){
   const res=await api(`/api/prestamos/masivos/${masivoId}/items`,'POST',{equipo_ids:[equipoId]});
   if(res.error){toast(res.error,'err');return;}
   await _refreshLoansMasivos();
-  toast('Equipo agregado al préstamo ✅','ok');
+  toast('Equipo agregado al préstamo','ok');
   viewLoanMasivoItems(masivoId);
 }
 
@@ -4454,7 +4460,7 @@ async function exportarPrestamoMasivoPDF(id){
 function renderExtraFotosGrid(urls,labelPrefix,heightPx){
   if(!Array.isArray(urls)||urls.length===0) return '';
   const h=heightPx||150;
-  return urls.map((url,i)=>`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${url}','📷 ${labelPrefix} ${i+1}')">
+  return urls.map((url,i)=>`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${url}','${labelPrefix} ${i+1}')">
         <img src="${url}" style="width:100%;height:${h}px;object-fit:cover" onerror="this.style.display='none';" onload="this.style.display='block'">
         <div style="padding:8px;background:var(--surface2);font-size:11px;color:var(--text3)">${labelPrefix} ${i+1}</div>
       </div>`).join('');
@@ -4469,22 +4475,22 @@ function viewLoanMasivoDocuments(id){
   if(masivo.firma_url){
     html+=`<div style="margin-bottom:20px">
       <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital</div>
-      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_url}','✍️ Firma Inicial')">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_url}','Firma Inicial')">
         <img src="${masivo.firma_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
     </div>`;
   }
 
   if(masivo.imagen1_url||masivo.imagen2_url){
-    html+=`<div style="margin-bottom:20px"><div class="card-title">📷 Evidencia Fotográfica</div><div class="img-grid">`;
+    html+=`<div style="margin-bottom:20px"><div class="card-title">${icon('camara')} Evidencia Fotográfica</div><div class="img-grid">`;
     if(masivo.imagen1_url){
-      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen1_url}','📷 Foto 1')">
+      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen1_url}','Foto 1')">
         <img src="${masivo.imagen1_url}" style="width:100%;height:150px;object-fit:cover" onerror="this.style.display='none';" onload="this.style.display='block'">
         <div style="padding:8px;background:var(--surface2);font-size:11px;color:var(--text3)">Foto 1</div>
       </div>`;
     }
     if(masivo.imagen2_url){
-      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen2_url}','📷 Foto 2')">
+      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen2_url}','Foto 2')">
         <img src="${masivo.imagen2_url}" style="width:100%;height:150px;object-fit:cover" onerror="this.style.display='none';" onload="this.style.display='block'">
         <div style="padding:8px;background:var(--surface2);font-size:11px;color:var(--text3)">Foto 2</div>
       </div>`;
@@ -4496,22 +4502,22 @@ function viewLoanMasivoDocuments(id){
   if(masivo.firma_devolucion_url){
     html+=`<div style="margin-bottom:20px">
       <div class="card-title"><svg class="icon icon-firma"><use href="#icon-firma"/></svg> Firma Digital (Devolución)</div>
-      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_devolucion_url}','✍️ Firma Devolución')">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:8px;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.firma_devolucion_url}','Firma Devolución')">
         <img src="${masivo.firma_devolucion_url}" style="max-width:100%;height:auto;border-radius:6px;background:white;padding:8px" onerror="this.style.display='none';" onload="this.style.display='block'">
       </div>
     </div>`;
   }
 
   if(masivo.imagen1_devolucion_url||masivo.imagen2_devolucion_url){
-    html+=`<div style="margin-bottom:20px"><div class="card-title">📷 Evidencia Fotográfica (Devolución)</div><div class="img-grid">`;
+    html+=`<div style="margin-bottom:20px"><div class="card-title">${icon('camara')} Evidencia Fotográfica (Devolución)</div><div class="img-grid">`;
     if(masivo.imagen1_devolucion_url){
-      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen1_devolucion_url}','📷 Foto 1')">
+      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen1_devolucion_url}','Foto 1')">
         <img src="${masivo.imagen1_devolucion_url}" style="width:100%;height:150px;object-fit:cover" onerror="this.style.display='none';" onload="this.style.display='block'">
         <div style="padding:8px;background:var(--surface2);font-size:11px;color:var(--text3)">Foto 1</div>
       </div>`;
     }
     if(masivo.imagen2_devolucion_url){
-      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen2_devolucion_url}','📷 Foto 2')">
+      html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2);cursor:pointer" onclick="openImageLightbox('${masivo.imagen2_devolucion_url}','Foto 2')">
         <img src="${masivo.imagen2_devolucion_url}" style="width:100%;height:150px;object-fit:cover" onerror="this.style.display='none';" onload="this.style.display='block'">
         <div style="padding:8px;background:var(--surface2);font-size:11px;color:var(--text3)">Foto 2</div>
       </div>`;
@@ -4635,8 +4641,8 @@ function filterEquipos(){
   // un humano sigue escribiendo y el timer se resetea en cada tecla
   _loanScanTimer=setTimeout(()=>{
     const exact=equipos.find(e=>(e.serial&&e.serial.toLowerCase()===ql)||String(e.id)===q);
-    if(exact){selectEquipo(exact.id,exact.nombre);toast(`${exact.nombre} seleccionado ✓`,'ok');return;}
-    if(filtered.length===1){selectEquipo(filtered[0].id,filtered[0].nombre);toast(`${filtered[0].nombre} seleccionado ✓`,'ok');}
+    if(exact){selectEquipo(exact.id,exact.nombre);toast(`${exact.nombre} seleccionado`,'ok');return;}
+    if(filtered.length===1){selectEquipo(filtered[0].id,filtered[0].nombre);toast(`${filtered[0].nombre} seleccionado`,'ok');}
   },150);
 }
 
@@ -4659,7 +4665,7 @@ function filterEquiposKey(e){
   const ql=q.toLowerCase();
   // Coincidencia exacta por serial o ID (escáner de código de barras)
   const exact=equipos.find(eq=>(eq.serial&&eq.serial.toLowerCase()===ql)||String(eq.id)===q);
-  if(exact){selectEquipo(exact.id,exact.nombre);toast(`${exact.nombre} seleccionado ✓`,'ok');return;}
+  if(exact){selectEquipo(exact.id,exact.nombre);toast(`${exact.nombre} seleccionado`,'ok');return;}
   // Única coincidencia en búsqueda general
   const filtered=equipos.filter(eq=>
     (eq.nombre||'').toLowerCase().includes(ql)||
@@ -4667,7 +4673,7 @@ function filterEquiposKey(e){
     (eq.marca||'').toLowerCase().includes(ql)||
     (eq.tipo_nombre||eq.tipo||'').toLowerCase().includes(ql)
   );
-  if(filtered.length===1){selectEquipo(filtered[0].id,filtered[0].nombre);toast(`${filtered[0].nombre} seleccionado ✓`,'ok');}
+  if(filtered.length===1){selectEquipo(filtered[0].id,filtered[0].nombre);toast(`${filtered[0].nombre} seleccionado`,'ok');}
   else if(!filtered.length)toast('Equipo no encontrado','err');
 }
 
@@ -4736,7 +4742,7 @@ async function saveLoan(){
     await _refreshLoans();DASH=computeDash();
     renderLoan();
     renderDashboard();
-    toast(editLoanId?'Préstamo actualizado ✅':'Préstamo registrado ✅','ok');
+    toast(editLoanId?'Préstamo actualizado':'Préstamo registrado','ok');
     editLoanId=null;
     
     // Reiniciar estado
@@ -4779,7 +4785,7 @@ function viewLoanDocuments(id){
   
   // Mostrar imágenes iniciales
   if(loan.imagen1_url||loan.imagen2_url){
-    html+=`<div style="margin-bottom:20px"><div class="card-title">📷 Evidencia Fotográfica</div><div class="img-grid">`;
+    html+=`<div style="margin-bottom:20px"><div class="card-title">${icon('camara')} Evidencia Fotográfica</div><div class="img-grid">`;
 
     if(loan.imagen1_url){
       html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2)">
@@ -4815,7 +4821,7 @@ function viewLoanDocuments(id){
   
   // Mostrar imágenes de devolución
   if(loan.imagen1_devolucion_url||loan.imagen2_devolucion_url){
-    html+=`<div style="margin-bottom:20px"><div class="card-title">📷 Evidencia Fotográfica (Devolución)</div><div class="img-grid">`;
+    html+=`<div style="margin-bottom:20px"><div class="card-title">${icon('camara')} Evidencia Fotográfica (Devolución)</div><div class="img-grid">`;
 
     if(loan.imagen1_devolucion_url){
       html+=`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface2)">
@@ -4847,14 +4853,14 @@ function viewLoanDocuments(id){
 function _buildLoanTimeline(loan, fotos={}){
   const f={...loan,...fotos};
   const timeline=[];
-  if(f.fecha_prestamo) timeline.push({icono:'📋',titulo:'Préstamo Solicitado',fecha:f.fecha_prestamo,completado:true});
-  if(f.fecha_firma) timeline.push({icono:'✍️',titulo:'Documento Firmado',fecha:f.fecha_firma,completado:true});
-  else if(f.firma_url) timeline.push({icono:'⏳',titulo:'Pendiente de Firma',fecha:'Pendiente de firmar',completado:false});
-  else timeline.push({icono:'⏳',titulo:'Pendiente de Firma',fecha:'No iniciado',completado:false});
-  if(f.fecha_devolucion_esperada) timeline.push({icono:'📅',titulo:'Fecha Esperada de Devolución',fecha:f.fecha_devolucion_esperada,completado:f.estado==='devuelto'});
-  if(f.fecha_devolucion_real) timeline.push({icono:'✅',titulo:'Equipo Devuelto',fecha:f.fecha_devolucion_real,completado:true});
-  else if(f.estado==='devuelto') timeline.push({icono:'✅',titulo:'Equipo Devuelto',fecha:'Completado',completado:true});
-  else timeline.push({icono:'⏳',titulo:'Pendiente de Devolución',fecha:'Pendiente',completado:false});
+  if(f.fecha_prestamo) timeline.push({icono:icon('portapapeles'),titulo:'Préstamo Solicitado',fecha:f.fecha_prestamo,completado:true});
+  if(f.fecha_firma) timeline.push({icono:icon('firma'),titulo:'Documento Firmado',fecha:f.fecha_firma,completado:true});
+  else if(f.firma_url) timeline.push({icono:icon('reloj'),titulo:'Pendiente de Firma',fecha:'Pendiente de firmar',completado:false});
+  else timeline.push({icono:icon('reloj'),titulo:'Pendiente de Firma',fecha:'No iniciado',completado:false});
+  if(f.fecha_devolucion_esperada) timeline.push({icono:icon('calendario'),titulo:'Fecha Esperada de Devolución',fecha:f.fecha_devolucion_esperada,completado:f.estado==='devuelto'});
+  if(f.fecha_devolucion_real) timeline.push({icono:icon('check'),titulo:'Equipo Devuelto',fecha:f.fecha_devolucion_real,completado:true});
+  else if(f.estado==='devuelto') timeline.push({icono:icon('check'),titulo:'Equipo Devuelto',fecha:'Completado',completado:true});
+  else timeline.push({icono:icon('reloj'),titulo:'Pendiente de Devolución',fecha:'Pendiente',completado:false});
   return timeline;
 }
 
@@ -4862,18 +4868,18 @@ function _renderLoanFotos(fotos){
   let h='';
   const {firma_url,imagen1_url,imagen2_url,imagenes_extra_urls,firma_devolucion_url,imagen1_devolucion_url,imagen2_devolucion_url,imagenes_extra_devolucion_urls}=fotos;
   if(firma_url||imagen1_url||imagen2_url){
-    h+=`<div class="card" style="margin-bottom:16px"><div class="card-title">📄 Firma Inicial + Evidencia Fotográfica</div><div class="img-grid-3">`;
-    if(firma_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${firma_url}','✍️ Firma Inicial')"><img src="${firma_url}" style="width:100%;height:80px;object-fit:cover;background:var(--surface2)"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">✍️ Firma</div></div>`;
-    if(imagen1_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen1_url}','📷 Foto 1')"><img src="${imagen1_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">📷 Foto 1</div></div>`;
-    if(imagen2_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen2_url}','📷 Foto 2')"><img src="${imagen2_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">📷 Foto 2</div></div>`;
+    h+=`<div class="card" style="margin-bottom:16px"><div class="card-title">${icon('documento')} Firma Inicial + Evidencia Fotográfica</div><div class="img-grid-3">`;
+    if(firma_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${firma_url}','Firma Inicial')"><img src="${firma_url}" style="width:100%;height:80px;object-fit:cover;background:var(--surface2)"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('firma')} Firma</div></div>`;
+    if(imagen1_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen1_url}','Foto 1')"><img src="${imagen1_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('camara')} Foto 1</div></div>`;
+    if(imagen2_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen2_url}','Foto 2')"><img src="${imagen2_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('camara')} Foto 2</div></div>`;
     h+=renderExtraFotosGrid(imagenes_extra_urls,'Foto',80);
     h+=`</div></div>`;
   }
   if(firma_devolucion_url||imagen1_devolucion_url||imagen2_devolucion_url){
-    h+=`<div class="card"><div class="card-title">📄 Firma Devolución + Evidencia Fotográfica</div><div class="img-grid-3">`;
-    if(firma_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${firma_devolucion_url}','✍️ Firma Devolución')"><img src="${firma_devolucion_url}" style="width:100%;height:80px;object-fit:cover;background:var(--surface2)"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">✍️ Firma Dev.</div></div>`;
-    if(imagen1_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen1_devolucion_url}','📷 Foto 1 — Devolución')"><img src="${imagen1_devolucion_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">📷 Foto 1 Dev.</div></div>`;
-    if(imagen2_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen2_devolucion_url}','📷 Foto 2 — Devolución')"><img src="${imagen2_devolucion_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">📷 Foto 2 Dev.</div></div>`;
+    h+=`<div class="card"><div class="card-title">${icon('documento')} Firma Devolución + Evidencia Fotográfica</div><div class="img-grid-3">`;
+    if(firma_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${firma_devolucion_url}','Firma Devolución')"><img src="${firma_devolucion_url}" style="width:100%;height:80px;object-fit:cover;background:var(--surface2)"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('firma')} Firma Dev.</div></div>`;
+    if(imagen1_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen1_devolucion_url}','Foto 1 — Devolución')"><img src="${imagen1_devolucion_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('camara')} Foto 1 Dev.</div></div>`;
+    if(imagen2_devolucion_url) h+=`<div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer" onclick="openImageLightbox('${imagen2_devolucion_url}','Foto 2 — Devolución')"><img src="${imagen2_devolucion_url}" style="width:100%;height:80px;object-fit:cover"><div style="padding:8px;background:var(--surface2);text-align:center;font-weight:600">${icon('camara')} Foto 2 Dev.</div></div>`;
     h+=renderExtraFotosGrid(imagenes_extra_devolucion_urls,'Foto Dev.',80);
     h+=`</div></div>`;
   }
@@ -4887,7 +4893,7 @@ async function viewLoanDetails(id){
 
   // Encabezado y timeline desde datos locales — abre el modal al instante
   const timeline=_buildLoanTimeline(loan);
-  let timelineHtml=`<div class="card" style="margin-bottom:16px"><div class="card-title">📅 Historial de Estados</div><div style="margin-top:16px">`;
+  let timelineHtml=`<div class="card" style="margin-bottom:16px"><div class="card-title">${icon('calendario')} Historial de Estados</div><div style="margin-top:16px">`;
   timeline.forEach((item,idx)=>{
     const isLast=idx===timeline.length-1;
     const color=item.completado?'var(--green)':'var(--amber)';
@@ -4895,8 +4901,8 @@ async function viewLoanDetails(id){
       <div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:${color};color:white">${item.icono}</div>
       <div style="margin-left:16px;flex:1">
         <div style="font-weight:600;color:var(--text);margin-bottom:4px">${item.titulo}</div>
-        <div style="font-size:13px;color:var(--text2)">📅 ${item.fecha}</div>
-        <div style="font-size:11px;color:${color};margin-top:4px;font-weight:600">${item.completado?'✅ Completado':'⏳ Pendiente'}</div>
+        <div style="font-size:13px;color:var(--text2)">${icon('calendario')} ${item.fecha}</div>
+        <div style="font-size:11px;color:${color};margin-top:4px;font-weight:600">${item.completado?icon('check')+' Completado':icon('reloj')+' Pendiente'}</div>
       </div>
       ${!isLast?`<div style="position:absolute;left:19px;top:40px;width:2px;height:25px;background:var(--border)"></div>`:''}
     </div>`;
@@ -4970,10 +4976,10 @@ function renderCal(){
     return`<div class="cal-event ${cls}" onclick="nav('${e.type==='prestamo'?'prestamos':'mantenimientos'}')">
       <div class="cal-event-dot"></div>
       <div class="cal-event-body">
-        <div class="cal-event-title">${e.type==='prestamo'?'🔁':'🔧'} ${e.title}</div>
+        <div class="cal-event-title">${e.type==='prestamo'?icon('repetir'):icon('llave')} ${e.title}</div>
         <div class="cal-event-sub">${e.sub}${e.detail?' · '+e.detail.slice(0,40):e.descripcion?' · '+e.descripcion.slice(0,40):e.notas?' · '+e.notas.slice(0,40):''}</div>
       </div>
-      <div class="cal-event-date">${fmtDate(e.date)}${dl!==null&&!isOverdue?` (${dl}d)`:''}${isOverdue?' ⚠':''}</div>
+      <div class="cal-event-date">${fmtDate(e.date)}${dl!==null&&!isOverdue?` (${dl}d)`:''}${isOverdue?' '+icon('advertencia'):''}</div>
     </div>`;
   }
 
@@ -4992,8 +4998,8 @@ function renderCal(){
     }).join('');
   }
 
-  $('calUpcoming').innerHTML=upcoming.length?renderMonths(upcoming):'<div class="empty"><div class="empty-icon">✅</div><h3>Sin eventos próximos</h3><p>Todo al día</p></div>';
-  $('calOverdue').innerHTML=overdue.length?overdue.map(evHTML).join(''):'<div class="empty"><div class="empty-icon">🎉</div><h3>Sin vencidos</h3><p>Excelente gestión</p></div>';
+  $('calUpcoming').innerHTML=upcoming.length?renderMonths(upcoming):'<div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-check"/></svg></div><h3>Sin eventos próximos</h3><p>Todo al día</p></div>';
+  $('calOverdue').innerHTML=overdue.length?overdue.map(evHTML).join(''):'<div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-check"/></svg></div><h3>Sin vencidos</h3><p>Excelente gestión</p></div>';
 }
 
 /* ════════════════════════════════════════════════════
@@ -5007,22 +5013,22 @@ function renderReportes(){
 
   $('reportesContent').innerHTML=`
     <div class="stats-row" style="margin-bottom:22px">
-      <div class="stat-card" style="--accent-color:var(--blue)"><div class="glow-dot"></div>
+      <div class="stat-card" style="--accent-color:var(--blue)">
         <div class="stat-label">Valor total inventario</div>
         <div class="stat-value" style="color:var(--blue);font-size:26px">$${(totalValor/1000000).toFixed(1)}M</div>
         <div class="stat-sub">${Number(totalValor).toLocaleString('es-CO')} COP</div>
       </div>
-      <div class="stat-card" style="--accent-color:var(--green)"><div class="glow-dot" style="background:var(--green)"></div>
+      <div class="stat-card" style="--accent-color:var(--green)">
         <div class="stat-label">Equipos en buen estado</div>
         <div class="stat-value" style="color:var(--green)">${EQ.filter(e=>e.estado==='bueno').length}</div>
         <div class="stat-sub">${EQ.length?Math.round(EQ.filter(e=>e.estado==='bueno').length/EQ.length*100):0}% del total</div>
       </div>
-      <div class="stat-card" style="--accent-color:var(--amber)"><div class="glow-dot" style="background:var(--amber)"></div>
+      <div class="stat-card" style="--accent-color:var(--amber)">
         <div class="stat-label">Costo en mantenimientos</div>
         <div class="stat-value" style="color:var(--amber);font-size:26px">$${(totalMantCost/1000).toFixed(0)}K</div>
         <div class="stat-sub">${MANTS.length} mantenimiento(s) histórico(s)</div>
       </div>
-      <div class="stat-card" style="--accent-color:var(--violet)"><div class="glow-dot" style="background:var(--violet)"></div>
+      <div class="stat-card" style="--accent-color:var(--violet)">
         <div class="stat-label">Tipos de equipos</div>
         <div class="stat-value" style="color:var(--violet)">${Object.keys(byTipo).length}</div>
         <div class="stat-sub">Categorías diferentes</div>
@@ -5033,7 +5039,7 @@ function renderReportes(){
         <div class="card-header"><div class="card-title">Distribución por tipo</div></div>
         <div class="card-body card-body-scrollable">${sorted.map(([t,c])=>`
           <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
-            <div style="display:flex;align-items:center;gap:8px">${TIPO_ICON[t]||'📦'} <span style="font-size:13px">${escapeHtml(t)}</span></div>
+            <div style="display:flex;align-items:center;gap:8px">${TIPO_ICON[t]||icon('caja')} <span style="font-size:13px">${escapeHtml(t)}</span></div>
             <div style="display:flex;align-items:center;gap:10px">
               <div style="width:100px;height:5px;background:var(--surface3);border-radius:3px;overflow:hidden">
                 <div style="width:${Math.round(c/EQ.length*100)}%;height:100%;background:var(--blue);border-radius:3px"></div>
@@ -5151,7 +5157,7 @@ function showReturnLinkModal(loanId){
 function copySignatureLink(){
   const url=$('sigLinkUrl').value;
   navigator.clipboard.writeText(url).then(()=>{
-    toast('Link copiado al portapapeles ✅','ok');
+    toast('Link copiado al portapapeles','ok');
   }).catch(err=>{
     toast('Error al copiar','err');
   });
@@ -5160,7 +5166,7 @@ function copySignatureLink(){
 function copyReturnLink(){
   const url=$('returnLinkUrl').value;
   navigator.clipboard.writeText(url).then(()=>{
-    toast('Link copiado al portapapeles ✅','ok');
+    toast('Link copiado al portapapeles','ok');
   }).catch(err=>{
     toast('Error al copiar al portapapeles','err');
   });
@@ -5169,7 +5175,7 @@ function copyReturnLink(){
 function copyDesasignLink(){
   const url=$('desasignLink').value;
   navigator.clipboard.writeText(url).then(()=>{
-    toast('Link copiado al portapapeles ✅','ok');
+    toast('Link copiado al portapapeles','ok');
   }).catch(err=>{
     toast('Error al copiar al portapapeles','err');
   });
@@ -5201,9 +5207,9 @@ async function saveChangePassword(){
   const new_password=$('cpNew')?.value.trim()||'';
   const confirm_password=$('cpConfirm')?.value.trim()||'';
 
-  if(!current_password){ toast('❌ Falta: Contraseña actual','err'); return; }
-  if(!new_password||new_password.length<6){ toast('❌ La nueva contraseña debe tener al menos 6 caracteres','err'); return; }
-  if(new_password!==confirm_password){ toast('❌ Las contraseñas no coinciden','err'); return; }
+  if(!current_password){ toast('Falta: Contraseña actual','err'); return; }
+  if(!new_password||new_password.length<6){ toast('La nueva contraseña debe tener al menos 6 caracteres','err'); return; }
+  if(new_password!==confirm_password){ toast('Las contraseñas no coinciden','err'); return; }
 
   isSubmitting=true;
   const btn=$('saveChangePassBtn');
@@ -5213,10 +5219,10 @@ async function saveChangePassword(){
   try{
     const res=await api('/api/user/password','POST',{current_password,new_password});
     if(res.error){
-      toast('❌ '+res.error,'err');
+      toast(res.error,'err');
     }else{
       close('ovChangePass');
-      toast('✅ Contraseña actualizada','ok');
+      toast('Contraseña actualizada','ok');
     }
   } finally {
     isSubmitting=false;
@@ -5293,8 +5299,8 @@ function renderAsignaciones(){
       <td>${escapeHtml(usr.nombre)||'—'}<br><small style="color:var(--text3)">${escapeHtml(usr.departamento)||''}</small></td>
       <td>${fechaAsig}</td>
       <td><span class="badge">${escapeHtml(a.estado_equipo_entrada)||'—'}</span></td>
-      <td>${tieneEntrada?'✅ Firmada':'⏳ Pendiente'}</td>
-      <td><span style="font-weight:600;color:${a.politica_aceptada?'var(--green)':'var(--text3)'}">${a.politica_aceptada?'✅ Aceptó':'⏳ Pendiente'}</span></td>
+      <td>${tieneEntrada?icon('check')+' Firmada':icon('reloj')+' Pendiente'}</td>
+      <td><span style="font-weight:600;color:${a.politica_aceptada?'var(--green)':'var(--text3)'}">${a.politica_aceptada?icon('check')+' Aceptó':icon('reloj')+' Pendiente'}</span></td>
       <td><span class="badge ${a.estado==='abierta'?'badge-blue':'badge-green'}">${a.estado}</span></td>
       <td style="display:flex;gap:4px;flex-wrap:wrap">
         ${!tieneEntrada?`<button class="btn btn-primary btn-sm" onclick="generateSignLink(${a.id}, 'entrada')">Firmar Entrada</button>`:''}
@@ -5324,15 +5330,16 @@ function showHistorialEquiposUsuario(usuarioId){
     .sort((a,b)=>new Date(b.fecha_asignacion||0)-new Date(a.fecha_asignacion||0));
 
   if(!asigs.length){
-    $('histEquiposUsuarioContent').innerHTML='<div class="empty"><div class="empty-icon">📦</div><h3>Sin equipos asignados</h3><p>Este responsable no tiene equipos en su historial.</p></div>';
+    $('histEquiposUsuarioContent').innerHTML='<div class="empty"><div class="empty-icon"><svg class="icon"><use href="#icon-caja"/></svg></div><h3>Sin equipos asignados</h3><p>Este responsable no tiene equipos en su historial.</p></div>';
     open('ovHistorialEquiposUsuario');
     return;
   }
 
+  // Sin bolita de emoji: el color del texto ya comunica el estado (igual que el sistema .bs)
   const ESTADO_INFO={
-    abierta:{label:'🟢 En uso',color:'var(--green)'},
-    cerrada:{label:'⚪ Devuelto',color:'var(--text3)'},
-    desasignada:{label:'⚫ Desasignado',color:'var(--text3)'}
+    abierta:{label:'En uso',color:'var(--green)'},
+    cerrada:{label:'Devuelto',color:'var(--text3)'},
+    desasignada:{label:'Desasignado',color:'var(--text3)'}
   };
 
   $('histEquiposUsuarioContent').innerHTML=asigs.map(a=>{
@@ -5586,12 +5593,12 @@ async function saveAsignacion(){
     // Mostrar resultado
     if(successCount>0){
       close('ovAsignacion');
-      toast(`✅ ${successCount} asignación(nes) creada(s) exitosamente${errorCount>0?' - '+errorCount+' errores':''} - Próximo paso: firmar entrada ✍️`,'ok');
+      toast(`${successCount} asignación(nes) creada(s) exitosamente${errorCount>0?' - '+errorCount+' errores':''} - Próximo paso: firmar entrada`,'ok');
       await Promise.all([_refreshAsigs(),_refreshEq()]);DASH=computeDash();
       renderAsignaciones();
       renderDashboard();
     }else{
-      toast(`❌ No se pudo crear ninguna asignación`,'err');
+      toast(`No se pudo crear ninguna asignación`,'err');
     }
   }catch(err){
     toast(err.message||'Error creando asignaciones','err');
@@ -5645,19 +5652,19 @@ function viewAsignacionDetail(asigId){
         <div style="margin-top:4px;font-weight:600">${escapeHtml(usr.nombre)||'—'}</div>
       </div>
       <div>
-        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">📅 Fecha Asignación</strong>
+        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">${icon('calendario')} Fecha Asignación</strong>
         <div style="margin-top:4px">${fecAsig}</div>
       </div>
       <div>
-        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">✍️ Firma Entrada</strong>
+        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">${icon('firma')} Firma Entrada</strong>
         <div style="margin-top:4px;color:${asig.fecha_firma_entrada?'var(--green)':'var(--text3)'};">${fecFirmaEntrada}</div>
       </div>
       <div>
-        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">📤 Firma Salida</strong>
+        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">${icon('exportar')} Firma Salida</strong>
         <div style="margin-top:4px;color:${asig.fecha_firma_salida?'var(--green)':'var(--text3)'};">${fecFirmaSalida}</div>
       </div>
       <div>
-        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">🔄 Desasignada</strong>
+        <strong style="color:var(--text3);font-size:11px;text-transform:uppercase">${icon('repetir')} Desasignada</strong>
         <div style="margin-top:4px;color:${asig.fecha_firma_desasignacion?'var(--green)':'var(--amber)'};">${fecDesasig}</div>
       </div>
     </div>
@@ -5688,7 +5695,7 @@ async function deleteAsignacion(asigId){
     });
     
     if(res.ok){
-      toast('✅ Asignación eliminada permanentemente del sistema','ok');
+      toast('Asignación eliminada permanentemente del sistema','ok');
       await Promise.all([_refreshAsigs(),_refreshEq()]);DASH=computeDash();
       renderEq();
       renderAsignaciones();
@@ -5760,7 +5767,7 @@ async function completeDesasignAndAssign(){
   
   // Mostrar feedback mientras se refrescan datos
   try {
-    toast('🔄 Refrescando datos...', 'info');
+    toast('Refrescando datos...', 'info');
     await Promise.all([_refreshAsigs(),_refreshEq()]);DASH=computeDash();
     
     // Abrir modal de nueva asignación
@@ -5782,10 +5789,10 @@ async function completeDesasignAndAssign(){
       // Limpiar la variable
       window.equipoDesasignadoId = null;
       
-      toast('✅ Equipo disponible para reasignar', 'ok');
+      toast('Equipo disponible para reasignar', 'ok');
     }
   } catch(err) {
-    toast('❌ Error al refrescar datos: ' + err.message, 'err');
+    toast('Error al refrescar datos: ' + err.message, 'err');
   }
 }
 
