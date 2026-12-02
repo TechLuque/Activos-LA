@@ -5731,9 +5731,12 @@ async function unassignAsignacion(asigId){
     
     // Guardar el equipo_id para usarlo después
     window.equipoDesasignadoId = asig.equipo_id;
-    
+
+    const res=await api(`/api/asignaciones-equipos/${asigId}/link-firma`);
+    if(res.error){toast(res.error,'err');return;}
+
     // Mostrar modal con enlace de firma para desasignación
-    const desasigUrl=`${window.location.origin}/firma/${asigId}?doc=asignacion&tipo=desasignacion`;
+    const desasigUrl=`${window.location.origin}/firma/${asigId}?doc=asignacion&tipo=desasignacion&token=${res.token}`;
     const urlInput=$('desasignLink');
     if(urlInput){
       urlInput.value=desasigUrl;
