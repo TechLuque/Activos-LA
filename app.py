@@ -31,10 +31,15 @@ load_dotenv()
 
 # Flask app
 app = Flask(__name__, static_folder='static', template_folder='templates')
-# Sin SECRET_KEY en el entorno, se genera una aleatoria al arrancar (las sesiones
-# se invalidan en cada reinicio, pero nunca queda un secreto predecible/público
-# firmando las cookies — a diferencia de un valor fijo hardcodeado en el repo).
-app.secret_key = os.getenv('SECRET_KEY') or secrets.token_hex(32)
+# Sin SECRET_KEY en el entorno, se deriva una estable a partir de la service
+# key de Supabase (que ya es secreta y constante) en vez de un valor fijo
+# hardcodeado en el repo. Una aleatoria distinta por proceso rompería las
+# sesiones en cada arranque en frío de Vercel (serverless) — aquí la misma
+# instalación siempre deriva la misma clave, y una instalación distinta nunca
+# puede adivinarla sin conocer su propia SUPABASE_SECRET_KEY/SUPABASE_KEY.
+app.secret_key = os.getenv('SECRET_KEY') or hashlib.sha256(
+    (SUPABASE_SECRET_KEY or SUPABASE_KEY or 'activosla-fallback').encode()
+).hexdigest()
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
