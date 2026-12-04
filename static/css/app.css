@@ -623,11 +623,11 @@ input[type="file"]::file-selector-button{
 .scan-btn{
   display:flex;align-items:center;justify-content:center;
   width:38px;height:38px;border-radius:var(--radius-sm);
-  border:1px solid var(--border);background:var(--surface2);
+  border:1px solid var(--border);background:var(--surface2);color:var(--text2);
   font-size:18px;cursor:pointer;flex-shrink:0;
-  transition:background .18s,border-color .18s;
+  transition:background .18s,border-color .18s,color .18s;
 }
-.scan-btn:hover{background:var(--blue-soft);border-color:var(--blue)}
+.scan-btn:hover{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
 
 /* ═══════════════ SCANNER PRÉSTAMO MASIVO ══ */
 .lm-scan-btn{
