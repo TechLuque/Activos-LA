@@ -349,6 +349,9 @@ tbody tr:hover td{background:var(--surface2);color:var(--text)}
   font-family:var(--font-d);font-size:14px;font-weight:700;color:var(--text);
 }
 .filters-card-head-label{display:flex;align-items:center;gap:8px}
+.tbl-toolbar-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tbl-toolbar-head .filters-card-head{width:auto;flex:1}
+.tbl-toolbar-actions{display:flex;gap:8px;flex-shrink:0}
 .filters-toggle-icon{font-size:11px;color:var(--text3);transition:transform .2s}
 .filters-body{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .25s ease,opacity .2s ease}
 .filters-body-inner{overflow:hidden;min-height:0;padding-top:16px}
