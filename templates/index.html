@@ -223,7 +223,7 @@
       <div class="sb-icon"><svg class="icon"><use href="#icon-caja"/></svg></div>
       <div>
         <div class="sb-name">ActivosLA</div>
-        <div class="sb-sub">Panel de control</div>
+        <div class="sb-sub" id="pgTitle">Panel de control</div>
       </div>
     </div>
   </div>
@@ -295,29 +295,18 @@
       </button>
     </div>
   </nav>
-</aside>
-
-<!-- ═══════════════════ SIDEBAR OVERLAY ═══════════════════ -->
-<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-
-<!-- ═══════════════════ MAIN ═══════════════════ -->
-<main class="main">
-  <header class="topbar">
-    <button class="hamburger" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Menú">
-      <span></span><span></span><span></span>
-    </button>
-    <div class="topbar-left">
-      <h1 id="pgTitle">Panel de control</h1>
+  <div class="sb-footer">
+    <div class="sb-footer-actions">
+      <button class="scan-btn" onclick="openScanner()" title="Escanear equipo"><svg class="icon icon-escanear"><use href="#icon-escanear"/></svg></button>
+      <button class="scan-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar tema"><svg class="icon"><use href="#icon-luna"/></svg></button>
     </div>
-    <button class="scan-btn" onclick="openScanner()" title="Escanear equipo"><svg class="icon icon-escanear"><use href="#icon-escanear"/></svg></button>
-    <button class="scan-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar tema"><svg class="icon"><use href="#icon-luna"/></svg></button>
     <div class="user-pill" onclick="toggleUserMenu()" style="cursor:pointer;position:relative">
       <div class="user-av">A</div>
       <div>
         <div class="user-name" id="uName">Administrador</div>
         <div class="user-role" id="uRole">Admin</div>
       </div>
-      <div id="userMenu" style="display:none;position:absolute;top:100%;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-top:8px;min-width:200px;box-shadow:0 10px 25px rgba(0,0,0,0.3);z-index:1000">
+      <div id="userMenu" style="display:none;position:absolute;bottom:100%;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;min-width:200px;box-shadow:0 10px 25px rgba(0,0,0,0.3);z-index:1000">
         <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text3)">
           <div id="userEmail" style="margin-bottom:4px">email@example.com</div>
         </div>
@@ -325,7 +314,17 @@
         <button onclick="location.href='/logout'" style="display:block;width:100%;text-align:left;padding:12px 16px;border:none;background:none;color:var(--red);cursor:pointer;font-size:14px;font-weight:500;border-radius:0"><svg class="icon"><use href="#icon-flecha"/></svg> Cerrar Sesión</button>
       </div>
     </div>
-  </header>
+  </div>
+</aside>
+
+<!-- ═══════════════════ SIDEBAR OVERLAY ═══════════════════ -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<main class="main">
+  <button class="hamburger" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Menú">
+    <span></span><span></span><span></span>
+  </button>
 
   <div id="globalLoader" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--bg);opacity:.85;backdrop-filter:blur(4px);align-items:center;justify-content:center;flex-direction:column;gap:14px">
     <div style="width:44px;height:44px;border:3px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite"></div>
