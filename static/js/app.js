@@ -5130,10 +5130,6 @@ async function showSignatureLinkModal(loanId){
     if(urlInput){
       urlInput.value=sigUrl;
     }
-    const qrDiv=$('sigLinkQR');
-    if(qrDiv){
-      qrDiv.innerHTML='';
-    }
     open('ovSignLink');
   }catch(e){
     toast('Error al preparar link de firma: '+e.message,'err');
