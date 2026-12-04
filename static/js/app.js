@@ -333,7 +333,6 @@ async function init(){
   if(user&&!user.error){
     $('uName').textContent=user.nombre||'Administrador';
     $('userEmail').textContent=user.email||'email@example.com';
-    $('pgDate').textContent=`Hola, ${user.nombre||'Administrador'} · ${new Date().toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})}`;
   }
   if(modulos){
     _aplicarRestriccionArea(modulos);

@@ -163,7 +163,6 @@ body,.sidebar,.topbar,.card,.stat-card,.kpi-mini,input,select,textarea,.btn{tran
 }
 .topbar-left{flex:1;min-width:0}
 .topbar-left h1{font-family:var(--font-d);font-size:19px;font-weight:800;color:var(--text);letter-spacing:-.4px}
-.topbar-left p{font-size:11.5px;color:var(--text3);margin-top:1px}
 .user-pill{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;background:var(--surface);border:1px solid var(--border);border-radius:30px;cursor:pointer}
 .user-av{width:30px;height:30px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white}
 .user-name{font-size:13px;font-weight:600;color:var(--text)}
@@ -723,7 +722,6 @@ input[type="file"]::file-selector-button{
   .topbar{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;padding:8px 12px;position:sticky;top:0;z-index:90}
   .topbar-left{flex:1;min-width:0;overflow:hidden}
   .topbar-left h1{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .topbar-left p{display:none}
   .user-name,.user-role{display:none}
   .user-pill{padding:3px;background:transparent;border:none;gap:0}
   .user-av{width:30px;height:30px;font-size:12px;flex-shrink:0}

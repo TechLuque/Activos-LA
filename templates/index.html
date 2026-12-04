@@ -308,7 +308,6 @@
     </button>
     <div class="topbar-left">
       <h1 id="pgTitle">Panel de control</h1>
-      <p id="pgDate"></p>
     </div>
     <button class="scan-btn" onclick="openScanner()" title="Escanear equipo"><svg class="icon icon-escanear"><use href="#icon-escanear"/></svg></button>
     <button class="scan-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Cambiar tema"><svg class="icon"><use href="#icon-luna"/></svg></button>
@@ -402,7 +401,7 @@
     <!-- ════ EQUIPOS ════ -->
     <section class="page" id="page-equipos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Equipos</h2><p>Gestiona todos los activos de la empresa</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openEqModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo equipo</button>
       </div>
       <div class="tbl-toolbar">
@@ -480,7 +479,7 @@
     <!-- ════ MANTENIMIENTOS ════ -->
     <section class="page" id="page-mantenimientos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Mantenimientos</h2><p>Preventivos y correctivos vinculados a cada equipo</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openMantModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo mantenimiento</button>
       </div>
       <div class="tbl-toolbar">
@@ -542,7 +541,7 @@
     <!-- ════ LICENCIAS ════ -->
     <section class="page" id="page-licencias">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Licencias</h2><p>Gestión de licencias de software y hardware</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openLicenseModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva licencia</button>
       </div>
       <div class="tbl-toolbar">
@@ -607,7 +606,7 @@
     <!-- ════ APLICATIVOS ════ -->
     <section class="page" id="page-aplicativos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Aplicativos</h2><p>Gestión de suscripciones y pagos periódicos</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openAplicativoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo Aplicativo</button>
       </div>
       <div class="tbl-toolbar">
@@ -667,7 +666,7 @@
     <!-- ════ CELULARES ════ -->
     <section class="page" id="page-celulares">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Celulares</h2><p>Gestión de dispositivos móviles</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openCelularModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo Celular</button>
       </div>
       <div class="tbl-toolbar">
@@ -723,7 +722,7 @@
     <!-- ════ SIM CARDS ════ -->
     <section class="page" id="page-simcards">
       <div class="pg-header">
-        <div class="pg-heading"><h2>SIM Cards</h2><p>Gestión de tarjetas SIM</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openSimcardModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva SIM Card</button>
       </div>
       <div class="tbl-toolbar">
@@ -787,7 +786,7 @@
     <!-- ════ USUARIOS ════ -->
     <section class="page" id="page-usuarios">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Responsables</h2><p>Usuarios que pueden recibir equipos</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openUsrModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo responsable</button>
       </div>
       <div class="tbl-toolbar">
@@ -839,7 +838,7 @@
     <!-- ════ ENTREGA LIBRO ════ -->
     <section class="page" id="page-entregalibro">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Entrega de Libro</h2><p>Registro de persona con firma y foto de evidencia</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openEntregaModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo registro</button>
       </div>
       <div class="tbl-toolbar">
@@ -879,7 +878,7 @@
     <!-- ════ ASIGNACIONES DE EQUIPOS ════ -->
     <section class="page" id="page-asignaciones">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Asignaciones de Equipos</h2><p>Control de entrada/salida con firma digital</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openAsignacionModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva asignación</button>
       </div>
       <div class="tbl-toolbar">
@@ -956,7 +955,7 @@
     <!-- ════ PRÉSTAMOS ════ -->
     <section class="page" id="page-prestamos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Préstamos</h2><p>Control de equipos asignados y en uso</p></div>
+        <div class="pg-heading"></div>
         <div style="display:flex;gap:8px">
           <button class="btn btn-primary" onclick="openLoanModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo préstamo</button>
           <button class="btn btn-secondary" onclick="openLoanMasivoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Préstamo masivo</button>
@@ -1025,7 +1024,7 @@
     <!-- ════ CALENDARIO ════ -->
     <section class="page" id="page-calendario">
       <div class="pg-header">
-        <div class="pg-heading"><p>Préstamos y mantenimientos programados</p></div>
+        <div class="pg-heading"></div>
         <div class="row-flex">
           <span class="chip chip-blue" style="gap:5px">Mant.</span>
           <span class="chip" style="background:var(--amber-soft);color:var(--amber);gap:5px">Préstamo</span>
@@ -1047,7 +1046,7 @@
     <!-- ════ DOCUMENTOS ════ -->
     <section class="page" id="page-documentos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Documentos</h2><p>Genera documentos de RRHH y Finanzas por usuario</p></div>
+        <div class="pg-heading"></div>
       </div>
       <div class="form-grid c1">
         <div class="fg"><label>Usuario *</label>
@@ -1090,7 +1089,7 @@
     <!-- ════ REPORTES ════ -->
     <section class="page" id="page-reportes">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Reportes</h2><p>Resumen ejecutivo del inventario</p></div>
+        <div class="pg-heading"></div>
       </div>
       <div style="flex:1;overflow-y:auto;padding:0 20px"><div id="reportesContent"></div></div>
     </section>
@@ -1098,7 +1097,7 @@
     <!-- ════ ADMIN TIPOS DE EQUIPOS ════ -->
     <section class="page" id="page-admin-tipos">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Tipos de Equipos</h2><p>Gestiona las categorías de equipos disponibles</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openTipoModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo tipo</button>
       </div>
       <div class="tbl-toolbar">
@@ -1139,7 +1138,7 @@
     <!-- ════ ADMIN ROLES ════ -->
     <section class="page" id="page-admin-roles">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Roles de Empresa</h2><p>Define los roles y permisos de los usuarios</p></div>
+        <div class="pg-heading"></div>
         <button class="btn btn-primary" onclick="openRolModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nuevo rol</button>
       </div>
       <div class="tbl-toolbar">
@@ -1177,7 +1176,7 @@
       </div>
 
       <div class="pg-header" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--border)">
-        <div class="pg-heading"><h2>Usuarios con acceso al sistema</h2><p>Solo las personas listadas aquí pueden iniciar sesión. El resto de responsables en "Responsables" solo reciben equipos.</p></div>
+        <div class="pg-heading"></div>
       </div>
       <div class="tbl-wrap">
         <table><thead><tr>
@@ -1186,7 +1185,7 @@
       </div>
 
       <div class="pg-header" style="margin-top:36px;padding-top:28px;border-top:1px solid var(--border)">
-        <div class="pg-heading"><h2>Áreas de acceso y permisos</h2><p>El administrador siempre ve y modifica todo. Define aquí qué módulos puede ver cada área de acceso restringida (ej. "finanzas") para luego asignársela a un responsable.</p></div>
+        <div class="pg-heading"></div>
       </div>
       <div class="filter-row" style="margin-bottom:20px">
         <div class="filter-field"><label><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Nueva área de acceso</label>
@@ -1200,7 +1199,7 @@
     <!-- ═══════════════════ ETIQUETAS ═══════════════════ -->
     <section class="page" id="page-etiquetas">
       <div class="pg-header">
-        <div class="pg-heading"><h2>Etiquetas de Activos</h2><p>Barcode + serial · mínimo espacio</p></div>
+        <div class="pg-heading"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost" onclick="openGenerarReservaModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Generar reserva</button>
           <button class="btn btn-ghost" onclick="printEtiquetas()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir página</button>
