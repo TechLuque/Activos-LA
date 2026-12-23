@@ -1204,6 +1204,7 @@
       <div class="pg-header">
         <div class="pg-heading"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="openRangoEtiquetasModal()"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Generar por rango</button>
           <button class="btn btn-ghost" onclick="openGenerarReservaModal()"><svg class="icon icon-agregar"><use href="#icon-agregar"/></svg> Generar reserva</button>
           <button class="btn btn-ghost" onclick="printEtiquetas()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir página</button>
           <button class="btn btn-primary" onclick="printAllEtiquetas()"><svg class="icon icon-imprimir"><use href="#icon-imprimir"/></svg> Imprimir todo</button>
@@ -1230,6 +1231,28 @@
 <!-- ═════════════════════════════════════════
      MODALS
 ════════════════════════════════════════════ -->
+
+<!-- ETIQUETAS POR RANGO -->
+<div class="overlay" id="ovRangoEtiquetas">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h3>Generar etiquetas por rango</h3><p>Descarga un PDF listo para imprimir. No crea equipos en el inventario</p></div>
+      <button class="m-close" onclick="close('ovRangoEtiquetas')"><svg class="icon"><use href="#icon-cerrar"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="fg s2"><label>Sección *</label><select id="rangoSeccion" onchange="updateRangoResumen()"></select></div>
+        <div class="fg"><label>Desde el número *</label><input id="rangoDesde" type="number" min="1" max="99999" step="1" value="1" oninput="updateRangoResumen()"></div>
+        <div class="fg"><label>Hasta el número *</label><input id="rangoHasta" type="number" min="1" max="99999" step="1" value="1000" oninput="updateRangoResumen()"></div>
+      </div>
+      <p style="font-size:12px;color:var(--text3);margin-top:8px" id="rangoResumen"></p>
+      <div class="form-actions">
+        <button class="btn btn-ghost" onclick="close('ovRangoEtiquetas')">Cancelar</button>
+        <button class="btn btn-primary" id="btnRangoEtiquetas" onclick="descargarEtiquetasRango()"><svg class="icon icon-exportar"><use href="#icon-exportar"/></svg> Descargar PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- GENERAR ETIQUETAS DE RESERVA -->
 <div class="overlay" id="ovGenerarReserva">

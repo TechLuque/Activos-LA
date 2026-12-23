@@ -46,6 +46,7 @@ function db(key,fn){clearTimeout(_dbt[key]);_dbt[key]=setTimeout(fn,200);}
 const LIBS={
   qrcode:{url:'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',global:'Html5Qrcode'},
   barcode:{url:'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js',global:'JsBarcode'},
+  jspdf:{url:'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',global:'jspdf'},
   signpad:{url:'https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js',global:'SignaturePad'}
 };
 const _libs={};
@@ -6023,6 +6024,156 @@ async function printAllEtiquetas(){
     _buildLabelPageHTML(EQ.slice(pi*PER,(pi+1)*PER))
   ).join('');
   _openPrintWindow(body);
+}
+
+/* ── Etiquetas por rango ──────────────────────────────
+   Genera un PDF con los seriales desde–hasta de una sección (prefijo) sin crear
+   equipos en la base: sirve para imprimir por adelantado y para reimprimir.
+   Se arma en el navegador para no cargar el servidor con lotes grandes. */
+const MAX_ETIQUETAS_RANGO=5000;
+const MAX_NUMERO_SERIAL=99999;
+// Medidas en mm: misma hoja que _LABEL_PRINT_CSS (carta, 6 × 18 = LABELS_PER_PAGE).
+const HOJA_ETIQUETAS={margen:5,cols:6,ancho:30,alto:13,sep:1.5};
+
+/* Varios tipos pueden compartir prefijo; la numeración es una sola por prefijo. */
+function _seccionesEtiquetas(){
+  const porPrefijo=new Map();
+  TIPOS.forEach(t=>{
+    const prefijo=(t.serial_prefix||'').trim().toUpperCase();
+    if(!prefijo)return;
+    if(!porPrefijo.has(prefijo))porPrefijo.set(prefijo,[]);
+    porPrefijo.get(prefijo).push(t.nombre);
+  });
+  return [...porPrefijo].map(([prefijo,nombres])=>({prefijo,nombres})).sort((a,b)=>a.prefijo.localeCompare(b.prefijo));
+}
+
+function _serialEtiqueta(prefijo,num){return prefijo+String(num).padStart(4,'0');}
+
+function openRangoEtiquetasModal(){
+  const secciones=_seccionesEtiquetas();
+  if(!secciones.length){
+    toast('Ningún tipo de equipo tiene prefijo de serial configurado (asígnalo en Tipos de Equipos)','err');
+    return;
+  }
+  $('rangoSeccion').innerHTML='<option value="">Todas las secciones</option>'+secciones.map(s=>
+    `<option value="${escapeHtml(s.prefijo)}">${escapeHtml(s.prefijo)} — ${escapeHtml(s.nombres.join(', '))}</option>`).join('');
+  $('rangoSeccion').value=secciones[0].prefijo;
+  updateRangoResumen();
+  open('ovRangoEtiquetas');
+}
+
+/* Lee y valida el formulario. Devuelve {error} o {prefijos,desde,hasta,total}. */
+function _leerRangoEtiquetas(){
+  const desde=Number($('rangoDesde').value);
+  const hasta=Number($('rangoHasta').value);
+  if(!Number.isInteger(desde)||!Number.isInteger(hasta)||desde<1||hasta<1)return{error:'Escribe números enteros desde 1'};
+  if(hasta<desde)return{error:'El número final debe ser mayor o igual al inicial'};
+  if(hasta>MAX_NUMERO_SERIAL)return{error:`El número máximo es ${MAX_NUMERO_SERIAL}`};
+  const porSeccion=hasta-desde+1;
+  if(porSeccion>MAX_ETIQUETAS_RANGO)return{error:`Máximo ${MAX_ETIQUETAS_RANGO} etiquetas por sección en cada descarga`};
+  const elegido=$('rangoSeccion').value;
+  const prefijos=elegido?[elegido]:_seccionesEtiquetas().map(s=>s.prefijo);
+  return{prefijos,desde,hasta,porSeccion,total:porSeccion*prefijos.length};
+}
+
+function updateRangoResumen(){
+  const out=$('rangoResumen');
+  const r=_leerRangoEtiquetas();
+  $('btnRangoEtiquetas').disabled=!!r.error;
+  if(r.error){out.textContent=r.error;return;}
+  const hojas=Math.ceil(r.porSeccion/LABELS_PER_PAGE)*r.prefijos.length;
+  const muestra=r.prefijos.length===1
+    ?`${_serialEtiqueta(r.prefijos[0],r.desde)} → ${_serialEtiqueta(r.prefijos[0],r.hasta)}`
+    :`${r.prefijos.join(', ')}: ${_serialEtiqueta('',r.desde)} → ${_serialEtiqueta('',r.hasta)} cada una`;
+  out.textContent=`${muestra} · ${r.total} etiquetas · ${hojas} hojas tamaño carta`;
+}
+
+/* Descarga el logo y lo reduce a PNG. Lanza si el servidor del logo no permite leerlo. */
+async function _logoParaPdf(url){
+  const img=new Image();
+  img.crossOrigin='anonymous';
+  img.src=url;
+  await img.decode();
+  const w=img.naturalWidth||300,h=img.naturalHeight||300;
+  const escala=Math.min(1,300/Math.max(w,h));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(w*escala));
+  canvas.height=Math.max(1,Math.round(h*escala));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  return{data:canvas.toDataURL('image/png'),proporcion:canvas.width/canvas.height};
+}
+
+function _dibujarEtiquetaPdf(doc,serial,x,y,logo){
+  const {ancho,alto}=HOJA_ETIQUETAS;
+  doc.roundedRect(x,y,ancho,alto,0.5,0.5,'S');
+  let izq=x+0.5;
+  if(logo){
+    const caja=5;
+    const w=Math.min(caja,caja*logo.proporcion),h=w/logo.proporcion;
+    doc.addImage(logo.data,'PNG',x+0.8+(caja-w)/2,y+(alto-h)/2,w,h,'logo');
+    izq=x+6;
+  }
+  const codigo={};
+  JsBarcode(codigo,serial,{format:'CODE128'});
+  const bits=codigo.encodings.map(e=>e.data).join('');
+  // Margen blanco de 6 módulos a cada lado para que el lector encuentre el código.
+  const zona=x+ancho-0.5-izq;
+  const modulo=zona/(bits.length+12);
+  const inicio=izq+6*modulo;
+  for(const m of bits.matchAll(/1+/g))doc.rect(inicio+m.index*modulo,y+1.5,m[0].length*modulo,7,'F');
+  doc.text(serial,izq+zona/2,y+11.6,{align:'center'});
+}
+
+async function _pdfEtiquetasRango({prefijos,desde,hasta},logo,onProgreso){
+  const {margen,cols,ancho,alto,sep}=HOJA_ETIQUETAS;
+  const doc=new jspdf.jsPDF({unit:'mm',format:'letter',compress:true});
+  doc.setFont('courier','bold');
+  doc.setFontSize(8);
+  doc.setLineWidth(0.15);
+  doc.setDrawColor(190);
+  doc.setFillColor(0);
+  let primera=true;
+  for(const prefijo of prefijos){
+    for(let num=desde;num<=hasta;num++){
+      const pos=(num-desde)%LABELS_PER_PAGE;
+      if(pos===0){
+        if(!primera)doc.addPage();
+        primera=false;
+        onProgreso(prefijo,num);
+        await new Promise(r=>setTimeout(r));  // deja respirar a la interfaz
+      }
+      _dibujarEtiquetaPdf(doc,_serialEtiqueta(prefijo,num),
+        margen+(pos%cols)*(ancho+sep),margen+Math.floor(pos/cols)*(alto+sep),logo);
+    }
+  }
+  return doc;
+}
+
+async function descargarEtiquetasRango(){
+  const r=_leerRangoEtiquetas();
+  if(r.error){toast(r.error,'err');return;}
+  const btn=$('btnRangoEtiquetas');
+  const original=btn.innerHTML;
+  btn.disabled=true;btn.textContent='Generando…';
+  try{
+    const libs=await Promise.all([loadLib('barcode'),loadLib('jspdf')]);
+    if(!libs.every(Boolean)){toast('No se pudo cargar la librería para generar el PDF','err');return;}
+    let logo=null;
+    const logoUrl=getLabelLogoUrl();
+    if(logoUrl){
+      try{logo=await _logoParaPdf(logoUrl);}
+      catch{if(!confirm('No se pudo incluir el logo en el PDF (el sitio donde está la imagen no lo permite). ¿Descargar las etiquetas sin logo?'))return;}
+    }
+    const doc=await _pdfEtiquetasRango(r,logo,(prefijo,num)=>{btn.textContent=`Generando ${_serialEtiqueta(prefijo,num)}…`;});
+    const nombre=r.prefijos.length===1?r.prefijos[0]:'todas';
+    doc.save(`etiquetas_${nombre}_${_serialEtiqueta('',r.desde)}-${_serialEtiqueta('',r.hasta)}.pdf`);
+    toast(`PDF generado con ${r.total} etiquetas`,'ok');
+    close('ovRangoEtiquetas');
+  }catch(e){
+    toast('Error al generar el PDF: '+e.message,'err');
+  }finally{
+    btn.disabled=false;btn.innerHTML=original;
+  }
 }
 
 /* ════════════════════════════════════════════════════
