@@ -6150,13 +6150,15 @@ function _dibujarEtiquetaPdf(doc,serial,x,y,logo){
   // Margen blanco de 8 módulos a cada lado para que el lector encuentre el código.
   const modulo=(ancho-1)/(bits.length+16);
   const inicio=x+0.5+8*modulo;
-  for(const m of bits.matchAll(/1+/g))doc.rect(inicio+m.index*modulo,y+1.2,m[0].length*modulo,6.3,'F');
+  for(const m of bits.matchAll(/1+/g))doc.rect(inicio+m.index*modulo,y+1,m[0].length*modulo,5.8,'F');
 
-  const centroFila=y+10.2;
+  const centroFila=y+9.85;
   const anchoTexto=doc.getTextWidth(serial);
   let izq=x+(ancho-anchoTexto)/2;
   if(logo){
-    const h=Math.min(4.2,11/logo.proporcion),w=h*logo.proporcion,sep=1.2;
+    const sep=1.2;
+    const anchoMax=Math.min(13.5,ancho-2-sep-anchoTexto);
+    const h=Math.min(5.2,anchoMax/logo.proporcion),w=h*logo.proporcion;
     izq=x+(ancho-w-sep-anchoTexto)/2;
     doc.addImage(logo.data,'PNG',izq,centroFila-h/2,w,h,'logo');
     izq+=w+sep;
@@ -6164,10 +6166,28 @@ function _dibujarEtiquetaPdf(doc,serial,x,y,logo){
   doc.text(serial,izq,centroFila+0.9);
 }
 
+/* Montserrat Bold en base64 para incrustarla en el PDF; se descarga una sola vez. */
+let _montserratPdf=null;
+async function _fuenteMontserratPdf(){
+  if(_montserratPdf)return _montserratPdf;
+  const r=await fetch('/static/fonts/Montserrat-Bold.ttf');
+  if(!r.ok)throw new Error('no se pudo cargar la tipografía Montserrat');
+  const blob=await r.blob();
+  const dataUrl=await new Promise((ok,mal)=>{
+    const lector=new FileReader();
+    lector.onload=()=>ok(lector.result);
+    lector.onerror=()=>mal(lector.error);
+    lector.readAsDataURL(blob);
+  });
+  return _montserratPdf=dataUrl.slice(dataUrl.indexOf(',')+1);
+}
+
 async function _pdfEtiquetasRango({prefijos,desde,hasta},logo,onProgreso){
   const {margen,cols,ancho,alto,sep}=HOJA_ETIQUETAS;
   const doc=new jspdf.jsPDF({unit:'mm',format:'letter',compress:true});
-  doc.setFont('courier','bold');
+  doc.addFileToVFS('Montserrat-Bold.ttf',await _fuenteMontserratPdf());
+  doc.addFont('Montserrat-Bold.ttf','Montserrat','bold');
+  doc.setFont('Montserrat','bold');
   doc.setFontSize(8);
   doc.setLineWidth(0.15);
   doc.setDrawColor(190);
