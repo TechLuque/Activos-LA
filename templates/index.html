@@ -1244,6 +1244,14 @@
         <div class="fg s2"><label>Sección *</label><select id="rangoSeccion" onchange="updateRangoResumen()"></select></div>
         <div class="fg"><label>Desde el número *</label><input id="rangoDesde" type="number" min="1" max="99999" step="1" value="1" oninput="updateRangoResumen()"></div>
         <div class="fg"><label>Hasta el número *</label><input id="rangoHasta" type="number" min="1" max="99999" step="1" value="1000" oninput="updateRangoResumen()"></div>
+        <div class="fg s2"><label>Logo (sale abajo, al lado del número)</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <img id="rangoLogoPreview" alt="Logo" style="display:none;height:36px;max-width:120px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:4px;padding:3px">
+            <input type="file" id="rangoLogoArchivo" accept="image/*" style="display:none" onchange="subirLogoRango(this)">
+            <button type="button" class="btn btn-ghost btn-sm" id="rangoLogoSubir" onclick="$('rangoLogoArchivo').click()">Añadir logo</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rangoLogoQuitar" style="display:none" onclick="quitarLogoRango()">Quitar</button>
+          </div>
+        </div>
       </div>
       <p style="font-size:12px;color:var(--text3);margin-top:8px" id="rangoResumen"></p>
       <div class="form-actions">

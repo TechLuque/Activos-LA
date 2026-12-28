@@ -6058,8 +6058,45 @@ function openRangoEtiquetasModal(){
   $('rangoSeccion').innerHTML='<option value="">Todas las secciones</option>'+secciones.map(s=>
     `<option value="${escapeHtml(s.prefijo)}">${escapeHtml(s.prefijo)} — ${escapeHtml(s.nombres.join(', '))}</option>`).join('');
   $('rangoSeccion').value=secciones[0].prefijo;
+  _pintarLogoRango();
   updateRangoResumen();
   open('ovRangoEtiquetas');
+}
+
+/* Logo subido desde el computador para el PDF por rango. Se guarda en este navegador
+   y tiene prioridad sobre la URL de "Logo empresa", que puede no permitir su lectura. */
+const LOGO_RANGO_KEY='label_logo_archivo';
+function _logoRangoUrl(){return localStorage.getItem(LOGO_RANGO_KEY)||getLabelLogoUrl();}
+
+function _pintarLogoRango(){
+  const url=_logoRangoUrl();
+  const prev=$('rangoLogoPreview');
+  if(url)prev.src=url;else prev.removeAttribute('src');
+  prev.style.display=url?'block':'none';
+  $('rangoLogoQuitar').style.display=localStorage.getItem(LOGO_RANGO_KEY)?'':'none';
+  $('rangoLogoSubir').textContent=url?'Cambiar logo':'Añadir logo';
+}
+
+async function subirLogoRango(input){
+  const archivo=input.files[0];
+  input.value='';
+  if(!archivo)return;
+  const url=URL.createObjectURL(archivo);
+  try{
+    const logo=await _logoParaPdf(url);
+    localStorage.setItem(LOGO_RANGO_KEY,logo.data);
+    _pintarLogoRango();
+    toast('Logo añadido','ok');
+  }catch{
+    toast('No se pudo usar esa imagen. Prueba con un PNG o JPG','err');
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+
+function quitarLogoRango(){
+  localStorage.removeItem(LOGO_RANGO_KEY);
+  _pintarLogoRango();
 }
 
 /* Lee y valida el formulario. Devuelve {error} o {prefijos,desde,hasta,total}. */
@@ -6103,25 +6140,28 @@ async function _logoParaPdf(url){
   return{data:canvas.toDataURL('image/png'),proporcion:canvas.width/canvas.height};
 }
 
+/* Código de barras a todo el ancho; debajo, centrados, el logo y el serial. */
 function _dibujarEtiquetaPdf(doc,serial,x,y,logo){
   const {ancho,alto}=HOJA_ETIQUETAS;
   doc.roundedRect(x,y,ancho,alto,0.5,0.5,'S');
-  let izq=x+0.5;
-  if(logo){
-    const caja=5;
-    const w=Math.min(caja,caja*logo.proporcion),h=w/logo.proporcion;
-    doc.addImage(logo.data,'PNG',x+0.8+(caja-w)/2,y+(alto-h)/2,w,h,'logo');
-    izq=x+6;
-  }
   const codigo={};
   JsBarcode(codigo,serial,{format:'CODE128'});
   const bits=codigo.encodings.map(e=>e.data).join('');
-  // Margen blanco de 6 módulos a cada lado para que el lector encuentre el código.
-  const zona=x+ancho-0.5-izq;
-  const modulo=zona/(bits.length+12);
-  const inicio=izq+6*modulo;
-  for(const m of bits.matchAll(/1+/g))doc.rect(inicio+m.index*modulo,y+1.5,m[0].length*modulo,7,'F');
-  doc.text(serial,izq+zona/2,y+11.6,{align:'center'});
+  // Margen blanco de 8 módulos a cada lado para que el lector encuentre el código.
+  const modulo=(ancho-1)/(bits.length+16);
+  const inicio=x+0.5+8*modulo;
+  for(const m of bits.matchAll(/1+/g))doc.rect(inicio+m.index*modulo,y+1.2,m[0].length*modulo,6.3,'F');
+
+  const centroFila=y+10.2;
+  const anchoTexto=doc.getTextWidth(serial);
+  let izq=x+(ancho-anchoTexto)/2;
+  if(logo){
+    const h=Math.min(4.2,11/logo.proporcion),w=h*logo.proporcion,sep=1.2;
+    izq=x+(ancho-w-sep-anchoTexto)/2;
+    doc.addImage(logo.data,'PNG',izq,centroFila-h/2,w,h,'logo');
+    izq+=w+sep;
+  }
+  doc.text(serial,izq,centroFila+0.9);
 }
 
 async function _pdfEtiquetasRango({prefijos,desde,hasta},logo,onProgreso){
@@ -6159,10 +6199,10 @@ async function descargarEtiquetasRango(){
     const libs=await Promise.all([loadLib('barcode'),loadLib('jspdf')]);
     if(!libs.every(Boolean)){toast('No se pudo cargar la librería para generar el PDF','err');return;}
     let logo=null;
-    const logoUrl=getLabelLogoUrl();
+    const logoUrl=_logoRangoUrl();
     if(logoUrl){
       try{logo=await _logoParaPdf(logoUrl);}
-      catch{if(!confirm('No se pudo incluir el logo en el PDF (el sitio donde está la imagen no lo permite). ¿Descargar las etiquetas sin logo?'))return;}
+      catch{if(!confirm('No se pudo incluir el logo en el PDF (el sitio donde está la imagen no lo permite). Puedes subirlo con «Cambiar logo». ¿Descargar las etiquetas sin logo?'))return;}
     }
     const doc=await _pdfEtiquetasRango(r,logo,(prefijo,num)=>{btn.textContent=`Generando ${_serialEtiqueta(prefijo,num)}…`;});
     const nombre=r.prefijos.length===1?r.prefijos[0]:'todas';
